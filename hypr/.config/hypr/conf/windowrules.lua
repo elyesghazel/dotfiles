@@ -19,3 +19,12 @@ hl.layer_rule({
     match     = { namespace = "^zunder$" },
     animation = "fade",
 })
+
+-- today desktop app opens floating; Super+Space tiles it (today-toggle remembers)
+hl.window_rule({
+    name   = "today",
+    match  = { class = "^today$" },
+    float  = true,
+    size   = "1500 940",
+    center = true,
+})

@@ -23,6 +23,7 @@ hl.on("hyprland.start", function()
     -- Sunshine's unit wants graphical-session.target, which plain Hyprland never reaches
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE && systemctl --user start sunshine")
     hl.exec_cmd("hypridle")
+    hl.exec_cmd("~/.local/bin/today --hidden")
     hl.exec_cmd("poweralertd")
     -- black lock screen below 7% on battery, unlocks on plug-in (no-op without a battery)
     hl.exec_cmd("battery-lock >> ~/.local/state/battery-lock.log 2>&1")
