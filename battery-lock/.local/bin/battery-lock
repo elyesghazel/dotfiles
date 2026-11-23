@@ -196,6 +196,8 @@ class Locker:
         self.state = {"pct": None}
         self.screens = []
         self.pending = False
+        self.stopping = False   # once set, never lock again
+        self.on_released = None
 
     @staticmethod
     def log(msg):
@@ -206,7 +208,7 @@ class Locker:
         return self.pending or self.lock.is_locked()
 
     def engage(self):
-        if self.locked:
+        if self.stopping or self.locked:
             return
         self.pending = True
         if not self.lock.lock():
@@ -234,6 +236,8 @@ class Locker:
     def on_unlocked(self, *_):
         self.screens.clear()
         self.log("unlocked")
+        if self.on_released:
+            self.on_released()
 
     def redraw(self):
         for s in self.screens:
@@ -247,6 +251,8 @@ def run_daemon(test_seconds=None):
     hibernated_at = {"t": 0.0}
 
     def tick():
+        if locker.stopping:
+            return False
         try:
             pct, on_ac = power_state()
             locker.state["pct"] = pct
@@ -270,8 +276,16 @@ def run_daemon(test_seconds=None):
         return False
 
     def stop(*_):
-        locker.release()
-        GLib.timeout_add(400, loop.quit)
+        # quit only after the compositor confirmed the unlock - exiting while
+        # locked leaves Hyprland's "lockscreen app died" screen
+        locker.stopping = True
+        if locker.lock.is_locked():
+            locker.on_released = lambda: GLib.timeout_add(100, loop.quit)
+            locker.release()
+            GLib.timeout_add(3000, loop.quit)  # fallback
+        else:
+            locker.pending = False
+            GLib.idle_add(loop.quit)
         return False
 
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
