@@ -162,7 +162,7 @@ def main(argv):
         km = float(args[2]) if len(args) > 2 else 5
         qs = urllib.parse.urlencode({"countryCode": "CH", "latitude": lat, "longitude": lng,
                                      "radius": int(km * 1000)})
-        stores = get_json(f"https://stores.lidlplus.com/api/v2/CH?{qs}", {"User-Agent": UA})
+        stores = get_json(f"https://stores.lidlplus.com/api/v4/CH?{qs}", {"User-Agent": UA})
         near = []
         for s in stores if isinstance(stores, list) else []:
             loc = s.get("location") or {}
