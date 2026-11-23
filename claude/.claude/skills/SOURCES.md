@@ -13,6 +13,7 @@ update a vendored skill, re-fetch the path below and diff it in.
 | `mega-goal-prompt` | [agentara/skills](https://github.com/agentara/skills) | `skills/productivity/mega-goal-prompt/` | 2026-06-11 |
 | `find-skills` | [vercel-labs/skills](https://github.com/vercel-labs/skills) | `skills/find-skills/` | 2026-06-11 |
 | `mmmmealplan` | [philippdubach/mmmmealplan](https://github.com/philippdubach/mmmmealplan) | repo root (minus `install.sh`) | 2026-10-14 |
+| `unslop` | [heydamir/unslop](https://github.com/heydamir/unslop) | `skills/unslop/` (minus `agents/openai.yaml`) | 2026-11-23 |
 
 Upstream folder hashes at vendor time:
 
@@ -21,6 +22,7 @@ content-strategy  8a2387b41d046b1b5a72a346103120b3c28e8bf5
 mega-goal-prompt  88cbe8433a97a1c3e0e8225ed9dc0532bc3926e5
 find-skills       3013fdeb8a11b10b1eb795ec3ae8bfca38f7c26d
 mmmmealplan       64ae9a6a4d650e14971de3ff7277c77c5c9a3efc  (commit)
+unslop            620163eedb3529d9cd23a3994ed8d287d06f760d  (commit)
 ```
 
 ## Shared
