@@ -1,0 +1,344 @@
+#!/usr/bin/python3
+"""battery-lock - lock the session when the laptop battery is nearly empty.
+
+Below THRESHOLD % on battery, every screen goes black with a battery icon and
+"battery too low". It is a real Wayland session lock (ext-session-lock), so no
+keybind, window or workspace switch gets through. Plugging in the charger
+unlocks instantly. Still unplugged at HIBERNATE_AT %, it hibernates so nothing
+is lost when the battery dies.
+
+  battery-lock            run the watcher (Hyprland autostart, single instance)
+  battery-lock status     print what it sees
+  battery-lock test [s]   real lock for s seconds (default 8), then unlock
+  battery-lock preview    the screen as a normal window, for looking at it
+
+Env: BATTERY_LOCK_THRESHOLD (7), BATTERY_LOCK_HIBERNATE_AT (3, 0 = never).
+Emergency: `pkill -TERM -f battery-lock` from a TTY or ssh unlocks cleanly.
+"""
+import fcntl
+import warnings
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+warnings.filterwarnings("ignore", category=DeprecationWarning)  # GLib.unix_signal_add
+THRESHOLD = int(os.environ.get("BATTERY_LOCK_THRESHOLD", "7"))
+HIBERNATE_AT = int(os.environ.get("BATTERY_LOCK_HIBERNATE_AT", "3"))
+POLL_IDLE_S = 15
+POLL_LOCKED_S = 1
+PS = Path("/sys/class/power_supply")
+LAYER_SHELL_LIB = "/usr/lib/libgtk4-layer-shell.so"
+
+
+# ---------------------------------------------------------------- battery
+
+def read(p: Path) -> str:
+    try:
+        return p.read_text().strip()
+    except OSError:
+        return ""
+
+
+def batteries():
+    return [d for d in PS.glob("*") if read(d / "type") == "Battery" and (d / "capacity").exists()]
+
+
+def power_state():
+    """(percent or None, on_ac)."""
+    bats = batteries()
+    if not bats:
+        return None, True
+    caps, statuses = [], []
+    for b in bats:
+        try:
+            caps.append(int(read(b / "capacity")))
+        except ValueError:
+            pass
+        statuses.append(read(b / "status"))
+    mains = [read(d / "online") == "1" for d in PS.glob("*") if read(d / "type") in ("Mains", "USB", "USB_C")]
+    on_ac = any(mains) or any(s in ("Charging", "Full") for s in statuses)
+    return (min(caps) if caps else None), on_ac
+
+
+# -------------------------------------------------------------------- ui
+
+def setup_gtk():
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gdk", "4.0")
+    from gi.repository import Gdk, Gtk
+    Gtk.init()
+    css = Gtk.CssProvider()
+    css.load_from_string(CSS)
+    Gtk.StyleContext.add_provider_for_display(
+        Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 10)
+
+
+# eg. tokens (design.elyesghazel.ch, dark): bg #000, ink #fff, dim #a6a6a6,
+# faint #8a8a8a, rule #333, accent #c47070, bad #ff5f56
+CSS = """
+window.bl-root, window.bl-root > * { background: #000000; color: #ffffff; }
+.bl-root * { font-family: "JetBrains Mono", "JetBrainsMono Nerd Font", monospace; text-shadow: none; }
+.bl-label { color: #8a8a8a; font-size: 12px; letter-spacing: 0.2em; }
+.bl-label .bl-slash { color: #c47070; }
+.bl-pct { color: #ffffff; font-size: 64px; font-weight: 650; letter-spacing: -0.02em; }
+.bl-title { color: #ffffff; font-size: 20px; font-weight: 650; }
+.bl-sub { color: #a6a6a6; font-size: 13.5px; }
+.bl-rule { background: #333333; min-height: 1px; min-width: 260px; }
+.bl-meta { color: #8a8a8a; font-size: 11px; letter-spacing: 0.08em; }
+.bl-mark { color: #ffffff; font-size: 15px; font-weight: 700; }
+.bl-body { border: 3px solid #ffffff; border-radius: 8px; padding: 7px; min-width: 150px; min-height: 60px; }
+.bl-nub { background: #ffffff; border-radius: 0 3px 3px 0; min-width: 7px; min-height: 26px; }
+.bl-fill { background: #ff5f56; border-radius: 3px; animation: bl-pulse 2s ease-in-out infinite; }
+@keyframes bl-pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+"""
+
+
+class Screen:
+    """One black lock screen (one per monitor)."""
+
+    def __init__(self, state, window=None):
+        from gi.repository import Gtk
+        self.state = state
+        self.win = window or Gtk.Window()
+        self.win.add_css_class("bl-root")
+        self.win.set_decorated(False)
+
+        root = Gtk.CenterBox(orientation=Gtk.Orientation.VERTICAL)
+        root.set_hexpand(True)
+        root.set_vexpand(True)
+
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        col.set_halign(Gtk.Align.CENTER)
+        col.set_valign(Gtk.Align.CENTER)
+
+        label = Gtk.Label(use_markup=True,
+                          label='<span foreground="#8a8a8a">//</span> BATTERY')
+        label.add_css_class("bl-label")
+        label.set_margin_bottom(28)
+        col.append(label)
+
+        icon = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        icon.set_halign(Gtk.Align.CENTER)
+        body = Gtk.Box()
+        body.add_css_class("bl-body")
+        self.fill = Gtk.Box()
+        self.fill.add_css_class("bl-fill")
+        self.fill.set_halign(Gtk.Align.START)
+        body.append(self.fill)
+        nub = Gtk.Box()
+        nub.add_css_class("bl-nub")
+        nub.set_valign(Gtk.Align.CENTER)
+        icon.append(body)
+        icon.append(nub)
+        col.append(icon)
+
+        self.pct = Gtk.Label()
+        self.pct.add_css_class("bl-pct")
+        self.pct.set_margin_top(22)
+        col.append(self.pct)
+
+        title = Gtk.Label(label="battery too low")
+        title.add_css_class("bl-title")
+        title.set_margin_top(4)
+        col.append(title)
+
+        sub = Gtk.Label(label="please charge - plug in the charger to keep going")
+        sub.add_css_class("bl-sub")
+        sub.set_margin_top(8)
+        col.append(sub)
+
+        rule = Gtk.Box()
+        rule.add_css_class("bl-rule")
+        rule.set_halign(Gtk.Align.CENTER)
+        rule.set_margin_top(32)
+        col.append(rule)
+
+        self.meta = Gtk.Label()
+        self.meta.add_css_class("bl-meta")
+        self.meta.set_margin_top(14)
+        col.append(self.meta)
+
+        mark = Gtk.Label(use_markup=True, label='eg<span foreground="#c47070">.</span>')
+        mark.add_css_class("bl-mark")
+        mark.set_margin_bottom(36)
+
+        root.set_center_widget(col)
+        root.set_end_widget(mark)
+        self.win.set_child(root)
+        self.update()
+
+    def update(self):
+        pct = self.state["pct"]
+        self.pct.set_label(f"{pct}%" if pct is not None else "--%")
+        if HIBERNATE_AT > 0:
+            self.meta.set_label(f"locked below {THRESHOLD}%  ·  hibernates at {HIBERNATE_AT}%")
+        else:
+            self.meta.set_label(f"locked below {THRESHOLD}%")
+        self.fill.set_size_request(max(round(150 * (pct or 0) / 100), 10), -1)
+
+
+# ------------------------------------------------------------------ lock
+
+class Locker:
+    def __init__(self):
+        import gi
+        gi.require_version("Gtk4SessionLock", "1.0")
+        from gi.repository import Gtk4SessionLock
+        self.lock = Gtk4SessionLock.Instance.new()
+        self.lock.connect("monitor", self.on_monitor)
+        self.lock.connect("locked", self.on_locked)
+        self.lock.connect("failed", self.on_failed)
+        self.lock.connect("unlocked", self.on_unlocked)
+        self.state = {"pct": None}
+        self.screens = []
+        self.pending = False
+
+    @staticmethod
+    def log(msg):
+        print(f"{time.strftime('%H:%M:%S')} battery-lock: {msg}", flush=True)
+
+    @property
+    def locked(self):
+        return self.pending or self.lock.is_locked()
+
+    def engage(self):
+        if self.locked:
+            return
+        self.pending = True
+        if not self.lock.lock():
+            self.pending = False
+
+    def release(self):
+        if self.lock.is_locked():
+            self.lock.unlock()
+        self.pending = False
+
+    def on_locked(self, *_):
+        self.pending = False
+        self.log(f"locked at {self.state['pct']}%")
+
+    def on_monitor(self, _lock, monitor):
+        s = Screen(self.state)
+        self.screens.append(s)
+        self.lock.assign_window_to_monitor(s.win, monitor)
+
+    def on_failed(self, *_):
+        # usually hyprlock holds the lock; we try again on the next tick
+        self.pending = False
+        self.log("lock failed (another locker active?), retrying")
+
+    def on_unlocked(self, *_):
+        self.screens.clear()
+        self.log("unlocked")
+
+    def redraw(self):
+        for s in self.screens:
+            s.update()
+
+
+def run_daemon(test_seconds=None):
+    from gi.repository import GLib
+    loop = GLib.MainLoop()
+    locker = Locker()
+    hibernated_at = {"t": 0.0}
+
+    def tick():
+        try:
+            pct, on_ac = power_state()
+            locker.state["pct"] = pct
+            if test_seconds is not None:
+                locker.engage()
+            elif pct is None or on_ac:
+                if locker.locked:
+                    locker.release()
+                hibernated_at["t"] = 0.0
+            elif pct < THRESHOLD:
+                locker.engage()
+                if (HIBERNATE_AT > 0 and pct <= HIBERNATE_AT
+                        and time.monotonic() - hibernated_at["t"] > 300):
+                    hibernated_at["t"] = time.monotonic()
+                    locker.log(f"{pct}% - hibernating")
+                    subprocess.Popen(["systemctl", "hibernate"])
+            locker.redraw()
+        except Exception as e:  # never die while holding the lock
+            locker.log(f"tick error: {e!r}")
+        GLib.timeout_add_seconds(POLL_LOCKED_S if locker.locked else POLL_IDLE_S, tick)
+        return False
+
+    def stop(*_):
+        locker.release()
+        GLib.timeout_add(400, loop.quit)
+        return False
+
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, stop)
+    if test_seconds is not None:
+        GLib.timeout_add_seconds(test_seconds, stop)
+    tick()
+    loop.run()
+
+
+def single_instance(name="battery-lock"):
+    run = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
+    fh = open(run / f"{name}.lock", "w")
+    try:
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("battery-lock: already running", file=sys.stderr)
+        sys.exit(0)
+    return fh
+
+
+def ensure_preload():
+    # gtk4-layer-shell's session lock must load before libwayland-client
+    pre = os.environ.get("LD_PRELOAD", "")
+    if "gtk4-layer-shell" not in pre and os.path.exists(LAYER_SHELL_LIB):
+        os.environ["LD_PRELOAD"] = f"{LAYER_SHELL_LIB} {pre}".strip()
+        os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
+    if cmd in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return
+    if cmd == "status":
+        pct, on_ac = power_state()
+        state = "no battery" if pct is None else f"{pct}% {'on AC' if on_ac else 'on battery'}"
+        print(f"{state}  (locks below {THRESHOLD}%, hibernates at {HIBERNATE_AT}%)")
+        return
+    if cmd == "preview":
+        setup_gtk()
+        from gi.repository import GLib
+        pct, _ = power_state()
+        state = {"pct": int(sys.argv[2]) if len(sys.argv) > 2 else (pct if pct is not None else 6)}
+        s = Screen(state)
+        s.win.set_default_size(1280, 800)
+        loop = GLib.MainLoop()
+        s.win.connect("close-request", lambda *_: loop.quit())
+        s.win.present()
+        loop.run()
+        return
+
+    ensure_preload()
+    if cmd == "test":
+        secs = int(sys.argv[2]) if len(sys.argv) > 2 else 8
+        _lock = single_instance("battery-lock-test")
+        setup_gtk()
+        run_daemon(test_seconds=secs)
+        return
+    if cmd != "run":
+        sys.exit(f"battery-lock: unknown command {cmd!r} (try --help)")
+    if not batteries():
+        return  # desktop PC: nothing to watch
+    _lock = single_instance()
+    setup_gtk()
+    run_daemon()
+
+
+if __name__ == "__main__":
+    main()
