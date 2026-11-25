@@ -138,3 +138,16 @@ Whenever I ask to **check / search / read mail**, need an **emailed 2FA code or 
 or want to **write, reply to or send an email** (incl. outreach to companies) - invoke the
 Skill tool with `skill: "email"` before answering. **Never send without my OK on the exact
 draft.**
+
+# Subagents (overrides the T3 orchestration defaults)
+
+When work should be split up or run in parallel, use **native `Agent` subagents** (`run_in_background: true`),
+not T3 threads. This overrides the T3 rule "background agent: delegate_task, never a background Agent".
+
+- No `delegate_task`, `t3_thread_launch` or `create_threads` for workers unless I explicitly ask for
+  a T3 thread, another provider's model, or a separate worktree thread.
+- The thread that spawned them stays responsive: after launching, tell me in one line what runs, then
+  keep answering me. Completion notifications come in automatically - no polling, no blocking waits.
+- When I ask "status?" / "was machen die?", report each running subagent in one line. Use
+  `SendMessage` to steer a running or finished subagent instead of spawning a new one.
+- When one finishes, check its result before relaying it, then give me the outcome in a few lines.
