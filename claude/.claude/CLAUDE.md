@@ -151,3 +151,31 @@ not T3 threads. This overrides the T3 rule "background agent: delegate_task, nev
 - When I ask "status?" / "was machen die?", report each running subagent in one line. Use
   `SendMessage` to steer a running or finished subagent instead of spawning a new one.
 - When one finishes, check its result before relaying it, then give me the outcome in a few lines.
+
+# Done means proven
+
+A task is done only when every point of it has proof from a tool, never "should work".
+
+- Before starting non-trivial work, write the done-criteria as short yes/no checks (one line each).
+- Close each one with evidence: command output, an HTTP status or response, a test run, a screenshot,
+  a diff, a log line. Show the key piece of proof in the final reply.
+- A check you could not run stays open: say so plainly ("not verified: X, because Y").
+- What the work teaches about the task (a missed case, a wrong assumption) updates the checks, not
+  just the code.
+
+# Model routing
+
+Threads default to Sonnet. Spend Opus where it pays off, without me having to switch.
+
+- **Haiku subagent** (`model: "haiku"`): mechanical work: bulk search, renames, log or file
+  sweeps, reformatting, summarising long output.
+- **Sonnet** (the main thread): normal coding, config, writing, debugging.
+- **Opus subagent** (`model: "opus"`): the hard core of a task: architecture or design decisions,
+  a bug two attempts didn't fix, security, money logic, concurrency, data migrations. Give it a tight
+  brief, then check what it returns.
+- When the whole thread is high stakes (infra I depend on, money, mail sent in my name, anything
+  hard to undo), say so in one line and suggest switching the thread to Opus. Keep working meanwhile.
+- **Cross-vendor review:** before calling a change to infra (`/opt/docker`, Traefik, firewall, ssh,
+  backups, auth, secrets) done, get a Codex review of the diff via `delegate_task`
+  (provider `codex`, model `gpt-6.2-sol`, effort high, read-only, no secrets in the brief). Fix what holds up.
+- Headless cron runs pick their model per task in `~/agents/headless-tasks/run.sh`, using the same tiers.
