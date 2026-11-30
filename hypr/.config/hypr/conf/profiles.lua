@@ -4,7 +4,7 @@
 -- Only active on the hosts below; everywhere else the plain workspace binds stay.
 local M = {}
 
-local hosts = { ["elyes-laptop"] = true }
+local hosts = { ["elyes-laptop"] = true, ["elyes-arch"] = true }
 
 M.list = {
     { id = "privat", name = "Privat", offset = 0 },
@@ -105,7 +105,9 @@ local function render()
         local slots = {}
         for _, slot in ipairs(persistent[m.name] or {}) do slots[slot] = "empty" end
         for _, ws in ipairs(workspaces) do
-            if profile_of(ws.id) == p and ws.monitor and ws.monitor.name == m.name then
+            if profile_of(ws.id) == p and ws.monitor and ws.monitor.name ~= m.name then
+                slots[slot_of(ws.id)] = nil -- a persistent slot that currently lives elsewhere
+            elseif profile_of(ws.id) == p and ws.monitor then
                 if ws.has_urgent then
                     slots[slot_of(ws.id)] = "urgent"
                 elseif not ws.is_empty then
