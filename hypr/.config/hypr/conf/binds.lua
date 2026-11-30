@@ -65,6 +65,7 @@ for i = 1, 10 do
 end
 if profiles.enabled then
     hl.bind(mod .. " + D", function() profiles.toggle() end)
+    hl.bind(mod .. " + SHIFT + D", function() profiles.send() end)
 end
 
 -- special workspace (minimized scratchpad)

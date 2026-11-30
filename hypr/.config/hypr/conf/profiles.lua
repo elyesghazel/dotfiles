@@ -31,6 +31,7 @@ if not M.enabled then return M end
 
 local run = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hypr-profiles"
 local last = {} -- last[profile index][monitor name] = workspace id
+local shown = 1 -- profile on the focused monitor at the last bar update
 
 local function profile_of(id)
     if not id or id < 1 then return nil end
@@ -101,33 +102,34 @@ local function render()
         local active = m.active_workspace
         local p = (active and profile_of(active.id)) or current()
         local profile = M.list[p]
-        local shown = {}
-        for _, slot in ipairs(persistent[m.name] or {}) do shown[slot] = "empty" end
+        local slots = {}
+        for _, slot in ipairs(persistent[m.name] or {}) do slots[slot] = "empty" end
         for _, ws in ipairs(workspaces) do
             if profile_of(ws.id) == p and ws.monitor and ws.monitor.name == m.name then
                 if ws.has_urgent then
-                    shown[slot_of(ws.id)] = "urgent"
+                    slots[slot_of(ws.id)] = "urgent"
                 elseif not ws.is_empty then
-                    shown[slot_of(ws.id)] = "occupied"
+                    slots[slot_of(ws.id)] = "occupied"
                 else
-                    shown[slot_of(ws.id)] = "empty"
+                    slots[slot_of(ws.id)] = "empty"
                 end
             end
         end
-        if active and profile_of(active.id) == p then shown[slot_of(active.id)] = "active" end
+        if active and profile_of(active.id) == p then slots[slot_of(active.id)] = "active" end
 
         local base = run .. "." .. m.name .. "."
         write(base .. "name", ('{"text":"%s","class":["profile","%s"]}\n'):format(profile.name, profile.id))
         for slot = 1, 10 do
-            local state = shown[slot]
+            local state = slots[slot]
             write(base .. slot, state
                 and ('{"text":"%d","class":["ws","%s"]}\n'):format(slot % 10, state)
                 or '{"text":""}\n')
         end
     end
     local ws = focused and focused.active_workspace
-    write(run .. ".current", M.list[(ws and profile_of(ws.id)) or 1].id .. "\n")
-    hl.exec_cmd("pkill -RTMIN+9 -x waybar")
+    shown = (ws and profile_of(ws.id)) or 1
+    write(run .. ".current", M.list[shown].id .. "\n")
+    hl.exec_cmd("pkill --require-handler -RTMIN+9 -x waybar")
 end
 
 local pending = false
@@ -194,6 +196,20 @@ end
 
 function M.toggle() M.switch(M.list[current() % #M.list + 1].id) end
 
+-- SUPER+SHIFT+D: take the focused window to the next profile and follow it, onto the
+-- workspace used there last
+function M.send()
+    local window = hl.get_active_window()
+    local monitor = hl.get_active_monitor()
+    if not window or not monitor then return end
+    remember()
+    local p = current() % #M.list + 1
+    local want = target_on(monitor, p)
+    if not want then return end
+    hl.dispatch(hl.dsp.window.move({ workspace = want })) -- focus follows the window
+    M.switch(M.list[p].id) -- brings any other monitor along
+end
+
 -- previous / next existing workspace on this monitor, without leaving the profile
 function M.cycle(step, wrap)
     local active = hl.get_active_workspace()
@@ -217,6 +233,28 @@ function M.cycle(step, wrap)
     end
 end
 
+-- Three-finger swipe: one workspace per swipe, as soon as the fingers have moved a
+-- little, not only when they lift. Fingers to the left = next workspace.
+local travel, fired = 0, false
+local TRIGGER, FLICK = 30, 10
+
+local function step() M.cycle(travel < 0 and 1 or -1) end
+
+M.swipe = {
+    start = function() travel, fired = 0, false end,
+    update = function(e)
+        travel = travel + e.delta.x
+        if not fired and math.abs(travel) >= TRIGGER then
+            fired = true
+            step()
+        end
+    end,
+    -- a flick that ended before the trigger still counts
+    finish = function(e)
+        if not fired and not e.cancelled and math.abs(travel) >= FLICK then step() end
+    end,
+}
+
 load_last()
 
 for _, event in ipairs({
@@ -226,6 +264,13 @@ for _, event in ipairs({
 }) do
     hl.on(event, refresh)
 end
+
+-- Hyprland gives a plugged-in monitor the lowest free workspace, which is in the first
+-- profile: move it to the profile in use
+hl.on("monitor.added", function()
+    local p = shown
+    hl.timer(function() M.switch(M.list[p].id) end, { timeout = 200, type = "oneshot" })
+end)
 
 -- read by the zunder `ws` plugin
 local names = {}
