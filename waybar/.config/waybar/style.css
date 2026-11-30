@@ -94,6 +94,46 @@
     background: alpha(@accent, 0.20);
 }
 
+/* workspace profiles (config-profiles): same look, plus the profile name */
+
+#workspaces .ws {
+    min-width: 20px;
+    margin: 6px 1px;
+    padding: 0 2px;
+    border-radius: 7px;
+    color: @fg-ghost;
+    font-size: 12px;
+}
+
+#workspaces .ws.occupied { color: @fg-muted; }
+
+#workspaces .ws.active {
+    min-width: 30px;
+    color: @accent;
+    font-weight: 800;
+    background: alpha(@accent, 0.14);
+}
+
+#workspaces .ws.urgent {
+    color: @red;
+    background: alpha(@red, 0.14);
+}
+
+#workspaces .ws:hover { color: @fg; background: @surface-hover; }
+#workspaces .ws.active:hover { color: @accent; background: alpha(@accent, 0.20); }
+
+#workspaces .profile {
+    margin: 6px 6px 6px 0;
+    padding: 0 8px;
+    border-radius: 7px;
+    color: @fg-muted;
+    background: @surface-hover;
+    font-size: 11px;
+}
+
+#workspaces .profile.schule { color: @accent; }
+#workspaces .profile:hover { color: @fg; }
+
 /* ── taskbar ────────────────────────────────────────── */
 
 #taskbar {

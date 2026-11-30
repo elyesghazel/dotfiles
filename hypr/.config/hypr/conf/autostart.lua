@@ -1,7 +1,7 @@
 -- https://wiki.hypr.land/Configuring/Basics/Autostart/
 hl.on("hyprland.start", function()
     -- core services
-    hl.exec_cmd("waybar")
+    hl.exec_cmd(require("conf.profiles").waybar_cmd)
     hl.exec_cmd("dunst")
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("zunder server")

@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+# Switch between workspace profiles (hypr/conf/profiles.lua).
+# @zunder.name   Workspace Profile
+# @zunder.prefix ws
+# @zunder.glyph  󰍹
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+run = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
+try:
+    rows = (run / "hypr-profiles.list").read_text().split("\n")
+    current = (run / "hypr-profiles.current").read_text().strip()
+except OSError:
+    sys.exit("workspace profiles are not enabled on this machine")
+
+query = sys.argv[1].strip().lower() if len(sys.argv) > 1 else ""
+workspaces = json.loads(subprocess.check_output(["hyprctl", "-j", "workspaces"]))
+profiles = [row.split("\t") for row in rows if row]
+# the other profiles first, so Enter on a bare `ws` switches away
+for pid, name, offset in sorted(profiles, key=lambda p: p[0] == current):
+    if query not in name.lower():
+        continue
+    own = sorted((w for w in workspaces if int(offset) < w["id"] <= int(offset) + 10 and w["windows"]),
+                 key=lambda w: w["id"])
+    windows = sum(w["windows"] for w in own)
+    lines = [f"{w['id'] - int(offset)}  {w['lastwindowtitle']}" for w in own]
+    print(json.dumps({
+        "title": name,
+        "subtitle": f"{windows} window{'' if windows == 1 else 's'}",
+        "hint": "active" if pid == current else "",
+        "preview": "\n".join(lines) or "empty",
+        "action": {"run": f"hyprctl eval 'profiles.switch(\"{pid}\")'"},
+    }))

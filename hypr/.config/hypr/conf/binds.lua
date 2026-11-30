@@ -51,11 +51,20 @@ hl.bind(mod .. " + SHIFT + right", hl.dsp.window.move({ direction = "right" }))
 hl.bind(mod .. " + SHIFT + up",    hl.dsp.window.move({ direction = "up"    }))
 hl.bind(mod .. " + SHIFT + down",  hl.dsp.window.move({ direction = "down"  }))
 
--- workspaces 1–10
+-- workspaces 1–10, per profile where profiles are enabled (conf/profiles.lua)
+local profiles = require("conf.profiles")
 for i = 1, 10 do
     local key = i % 10  -- 10 maps to key "0"
-    hl.bind(mod .. " + " .. key,         hl.dsp.focus({ workspace = i }))
-    hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
+    local focus, move = hl.dsp.focus({ workspace = i }), hl.dsp.window.move({ workspace = i })
+    if profiles.enabled then
+        focus = function() profiles.workspace(i) end
+        move  = function() profiles.move(i) end
+    end
+    hl.bind(mod .. " + " .. key,         focus)
+    hl.bind(mod .. " + SHIFT + " .. key, move)
+end
+if profiles.enabled then
+    hl.bind(mod .. " + D", function() profiles.toggle() end)
 end
 
 -- special workspace (minimized scratchpad)

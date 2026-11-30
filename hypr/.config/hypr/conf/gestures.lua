@@ -10,7 +10,14 @@ hl.config({
     }
 })
 
-hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+local profiles = require("conf.profiles")
+if profiles.enabled then
+    -- the built-in workspace swipe would run from one profile into the next
+    hl.gesture({ fingers = 3, direction = "left",  action = function() profiles.cycle(1) end })
+    hl.gesture({ fingers = 3, direction = "right", action = function() profiles.cycle(-1) end })
+else
+    hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+end
 hl.gesture({
     fingers   = 3,
     direction = "up",

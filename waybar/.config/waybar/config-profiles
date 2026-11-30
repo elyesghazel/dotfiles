@@ -1,0 +1,93 @@
+// Laptop bar: the normal config, with workspaces split into profiles.
+// Started instead of plain waybar by hypr/conf/profiles.lua.
+{
+    "include": ["~/.config/waybar/config"],
+
+    "group/left": {
+        "orientation": "horizontal",
+        "modules": ["custom/start", "group/workspaces", "wlr/taskbar", "mpris"]
+    },
+
+    "group/workspaces": {
+        "orientation": "horizontal",
+        "modules": ["custom/profile", "custom/ws1", "custom/ws2", "custom/ws3", "custom/ws4", "custom/ws5", "custom/ws6", "custom/ws7", "custom/ws8", "custom/ws9", "custom/ws10"]
+    },
+
+    "custom/profile": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.name\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.toggle()'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    },
+    "custom/ws1": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.1\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.workspace(1)'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    },
+    "custom/ws2": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.2\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.workspace(2)'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    },
+    "custom/ws3": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.3\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.workspace(3)'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    },
+    "custom/ws4": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.4\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.workspace(4)'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    },
+    "custom/ws5": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.5\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.workspace(5)'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    },
+    "custom/ws6": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.6\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.workspace(6)'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    },
+    "custom/ws7": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.7\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.workspace(7)'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    },
+    "custom/ws8": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.8\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.workspace(8)'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    },
+    "custom/ws9": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.9\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.workspace(9)'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    },
+    "custom/ws10": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/hypr-profiles.$WAYBAR_OUTPUT_NAME.10\" 2>/dev/null",
+        "return-type": "json", "interval": "once", "signal": 9, "tooltip": false,
+        "on-click": "hyprctl eval 'profiles.workspace(10)'",
+        "on-scroll-up": "hyprctl eval 'profiles.cycle(1, true)'",
+        "on-scroll-down": "hyprctl eval 'profiles.cycle(-1, true)'"
+    }
+}
