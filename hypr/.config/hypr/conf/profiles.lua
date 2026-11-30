@@ -236,7 +236,7 @@ end
 -- Three-finger swipe: one workspace per swipe, as soon as the fingers have moved a
 -- little, not only when they lift. Fingers to the left = next workspace.
 local travel, fired = 0, false
-local TRIGGER, FLICK = 30, 10
+local TRIGGER, FLICK = 10, 3
 
 local function step() M.cycle(travel < 0 and 1 or -1) end
 

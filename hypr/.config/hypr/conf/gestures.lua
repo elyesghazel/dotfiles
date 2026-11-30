@@ -14,7 +14,10 @@ local profiles = require("conf.profiles")
 if profiles.enabled then
     -- own swipe: the built-in one would run from one profile into the next
     hl.gesture({ fingers = 3, direction = "horizontal", action = profiles.swipe })
-    hl.animation({ leaf = "workspaces", enabled = true, speed = 3.5, bezier = "easeOutExpo", style = "slide" })
+    hl.animation({ leaf = "workspaces", enabled = true, speed = 2.5, bezier = "easeOutExpo", style = "slide" })
+    -- this touchpad reads a quick three-finger swipe as a three-finger tap (middle click)
+    -- and no gesture arrives; libinput cannot switch off only that tap
+    hl.config({ input = { touchpad = { tap_to_click = false } } })
 else
     hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 end
