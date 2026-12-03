@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Logitech (hidpp) mouse battery for waybar. Prints nothing when no mouse is
+# connected, so the module hides itself (e.g. on the laptop).
+for dev in /sys/class/power_supply/hidpp_battery_*; do
+    [ -r "$dev/capacity" ] || continue
+    cap=$(<"$dev/capacity")
+    status=$(<"$dev/status")
+    model=$(<"$dev/model_name")
+    class=normal
+    if [ "$status" = Charging ] || [ "$status" = Full ]; then class=charging
+    elif [ "$cap" -le 15 ]; then class=critical
+    elif [ "$cap" -le 30 ]; then class=warning
+    fi
+    icon="󰍽"
+    [ "$class" = charging ] && icon="󰍽 󱐋"
+    printf '{"text":"%s  %s%%","tooltip":"%s  ·  %s%%  ·  %s","class":"%s","percentage":%s}\n' \
+        "$icon" "$cap" "$model" "$cap" "$status" "$class" "$cap"
+    exit 0
+done

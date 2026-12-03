@@ -22,7 +22,7 @@
 
     "group/right": {
         "orientation": "horizontal",
-        "modules": ["group/tray", "custom/claude", "cpu", "memory", "idle_inhibitor", "group/audio", "network", "bluetooth", "battery"]
+        "modules": ["group/tray", "custom/claude", "cpu", "memory", "idle_inhibitor", "group/audio", "network", "custom/mouse", "bluetooth", "battery"]
     },
 
     "group/tray": {
@@ -202,6 +202,12 @@
             "action-3": "hyprctl dispatch 'hl.dsp.exec_cmd(\"kitty -e nmtui\", { float = true })'",
             "action-4": "nm-connection-editor"
         }
+    },
+
+    "custom/mouse": {
+        "exec": "~/.config/waybar/scripts/mouse-battery",
+        "return-type": "json",
+        "interval": 60
     },
 
     "bluetooth": {
