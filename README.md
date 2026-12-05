@@ -33,7 +33,8 @@ dotfiles/
 ├── spicetify/          Spotify theming
 ├── claude/             Claude Code — global CLAUDE.md, settings, skills, MCP bootstrap
 ├── secrets/            `secrets` CLI + manifest - credential files synced from Vaultwarden
-└── gopro/              GoPro → Jellyfin streaming pipeline (NVENC transcode + scripts)
+├── gopro/              GoPro → Jellyfin streaming pipeline (NVENC transcode + scripts)
+└── zen/                `zen-folder`: pinned sidebar folders in Zen (server.json = Server folder)
 ```
 
 See [`gopro/README.md`](gopro/README.md) for the full GoPro → Jellyfin workflow.

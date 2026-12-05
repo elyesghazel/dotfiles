@@ -1,0 +1,22 @@
+{
+  "name": "Server",
+  "space": "Personal",
+  "icon": "terminal",
+  "after": "Webdesign",
+  "collapsed": false,
+  "tabs": [
+    {"title": "Admin", "url": "https://admin.elyesghazel.ch/"},
+    {"title": "Uptime Kuma", "url": "https://status.elyesghazel.ch/"},
+    {"title": "Gatus (Pi)", "url": "http://100.97.142.99:8080/"},
+    {"title": "T3 Code", "url": "https://elyes-ghazel-server.tailae022d.ts.net:8443/"},
+    {"title": "Docs", "url": "https://docs.elyesghazel.ch/"},
+    {"title": "Vaultwarden", "url": "https://vault.elyesghazel.ch/"},
+    {"title": "Mail", "url": "https://mail.elyesghazel.ch/"},
+    {"title": "Lab", "url": "https://lab.elyesghazel.tech/"},
+    {"title": "Excalidraw", "url": "https://draw.elyesghazel.ch/"},
+    {"title": "Sumry", "url": "https://sumry.elyesghazel.ch/"},
+    {"title": "Pulse", "url": "https://health.elyesghazel.ch/"},
+    {"title": "Jellyfin", "url": "https://media.elyesghazel.ch/"},
+    {"title": "Forgejo", "url": "https://git.elyesghazel.ch/"}
+  ]
+}

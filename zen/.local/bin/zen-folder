@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""zen-folder - add or update a pinned tab folder in the Zen browser sidebar.
+
+Zen keeps pinned tabs, folders and spaces in <profile>/zen-sessions.jsonlz4
+(mozlz4 = "mozLz40\\0" + u32 size + LZ4 block) and restores every window
+from it on start. The file can only be edited while Zen is closed, otherwise
+Zen overwrites it on the next save. Stdlib only, LZ4 codec vendored below.
+
+  zen-folder                         apply ~/.config/zen-folder/server.json
+  zen-folder --wait                  wait until Zen exits, then apply
+  zen-folder --show                  list folders + pinned tabs of the profile
+  zen-folder --file in --out out     transform a copy (testing)
+  zen-folder --remove                remove the folder again
+
+Re-running is idempotent: the folder is matched by name + space and its tabs
+are replaced in place (tab ids of unchanged URLs are kept).
+"""
+import argparse
+import configparser
+import glob
+import json
+import os
+import random
+import shutil
+import struct
+import subprocess
+import sys
+import time
+import uuid
+
+# --------------------------------------------------------------- mozlz4 codec
+
+MAGIC = b"mozLz40\0"
+
+
+def _lz4_decompress(src, size):
+    dst = bytearray()
+    i, n = 0, len(src)
+    while i < n:
+        token = src[i]
+        i += 1
+        lit = token >> 4
+        if lit == 15:
+            while True:
+                b = src[i]
+                i += 1
+                lit += b
+                if b != 255:
+                    break
+        dst += src[i:i + lit]
+        i += lit
+        if i >= n:
+            break
+        off = src[i] | (src[i + 1] << 8)
+        i += 2
+        mlen = token & 15
+        if mlen == 15:
+            while True:
+                b = src[i]
+                i += 1
+                mlen += b
+                if b != 255:
+                    break
+        mlen += 4
+        start = len(dst) - off
+        if off == 0 or start < 0:
+            raise ValueError("lz4: bad offset")
+        if off >= mlen:
+            dst += dst[start:start + mlen]
+        else:
+            for k in range(mlen):
+                dst.append(dst[start + k])
+    if len(dst) != size:
+        raise ValueError(f"lz4: size mismatch {len(dst)} != {size}")
+    return bytes(dst)
+
+
+def _varlen(n):
+    out = bytearray()
+    while n >= 255:
+        out.append(255)
+        n -= 255
+    out.append(n)
+    return out
+
+
+def _lz4_compress(src):
+    """Greedy LZ4 block compressor; output is valid for any LZ4 decoder."""
+    n = len(src)
+    out = bytearray()
+    table = {}
+    anchor = i = 0
+    limit = n - 12          # last match must start >= 12 bytes before the end
+    mend = n - 5            # last 5 bytes are always literals
+    while i < limit:
+        key = src[i:i + 4]
+        cand = table.get(key)
+        table[key] = i
+        if cand is None or i - cand > 65535:
+            i += 1
+            continue
+        m = 4
+        while i + m < mend and src[cand + m] == src[i + m]:
+            m += 1
+        lit, mcode = i - anchor, m - 4
+        out.append((min(lit, 15) << 4) | min(mcode, 15))
+        if lit >= 15:
+            out += _varlen(lit - 15)
+        out += src[anchor:i]
+        out += struct.pack("<H", i - cand)
+        if mcode >= 15:
+            out += _varlen(mcode - 15)
+        i += m
+        anchor = i
+    lit = n - anchor
+    out.append(min(lit, 15) << 4)
+    if lit >= 15:
+        out += _varlen(lit - 15)
+    out += src[anchor:]
+    return bytes(out)
+
+
+def read_session(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:8] != MAGIC:
+        raise SystemExit(f"{path}: not a mozlz4 file")
+    size = struct.unpack("<I", data[8:12])[0]
+    return json.loads(_lz4_decompress(data[12:], size))
+
+
+def write_session(path, obj):
+    raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode()
+    blob = MAGIC + struct.pack("<I", len(raw)) + _lz4_compress(raw)
+    size = struct.unpack("<I", blob[8:12])[0]
+    if json.loads(_lz4_decompress(blob[12:], size)) != obj:   # self-check
+        raise SystemExit("mozlz4 round-trip failed, nothing written")
+    tmp = path + ".zen-folder.tmp"
+    with open(tmp, "wb") as f:
+        f.write(blob)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+# ------------------------------------------------------------------- profiles
+
+def _zen_roots():
+    home = os.path.expanduser("~")
+    roots = [os.path.join(home, ".zen"), os.path.join(home, ".config", "zen")]
+    if os.environ.get("APPDATA"):
+        roots.append(os.path.join(os.environ["APPDATA"], "zen"))
+    roots += glob.glob("/mnt/c/Users/*/AppData/Roaming/zen")       # WSL
+    roots.append(os.path.join(home, "Library", "Application Support", "zen"))
+    return [r for r in roots if os.path.isfile(os.path.join(r, "profiles.ini"))]
+
+
+def find_profile():
+    """Profile whose zen-sessions.jsonlz4 was written most recently."""
+    best = None
+    for root in _zen_roots():
+        ini = configparser.RawConfigParser(strict=False)
+        ini.read(os.path.join(root, "profiles.ini"), encoding="utf-8")
+        for sec in ini.sections():
+            if not ini.has_option(sec, "Path"):
+                continue
+            p = ini.get(sec, "Path")
+            if ini.get(sec, "IsRelative", fallback="1") == "1":
+                p = os.path.join(root, p)
+            f = os.path.join(p, "zen-sessions.jsonlz4")
+            if os.path.isfile(f):
+                m = os.path.getmtime(f)
+                if best is None or m > best[0]:
+                    best = (m, p)
+    if not best:
+        raise SystemExit("no Zen profile with zen-sessions.jsonlz4 found, pass --profile")
+    return best[1]
+
+
+def zen_running(profile):
+    lock = os.path.join(profile, "lock")                 # Linux: symlink ip:+pid
+    if os.path.islink(lock):
+        target = os.readlink(lock)
+        pid = target.rsplit("+", 1)[-1]
+        if pid.isdigit() and os.path.exists(f"/proc/{pid}"):
+            return True
+    if profile.startswith("/mnt/") and shutil.which("tasklist.exe"):  # WSL
+        out = subprocess.run(["tasklist.exe", "/FI", "IMAGENAME eq zen.exe"],
+                             capture_output=True, text=True).stdout
+        return "zen.exe" in out.lower()
+    if os.name == "nt":                                  # Windows: locked file
+        try:
+            with open(os.path.join(profile, ".parentlock"), "r+b"):
+                pass
+        except PermissionError:
+            return True
+        except FileNotFoundError:
+            pass
+    return False
+
+
+# ------------------------------------------------------------------ transform
+
+def _now_ms():
+    return int(time.time() * 1000)
+
+
+def _tab_url(tab):
+    init = (tab.get("_zenPinnedInitialState") or {}).get("entry") or {}
+    if init.get("url"):
+        return init["url"]
+    entries = tab.get("entries") or []
+    return entries[0]["url"] if entries else None
+
+
+def _new_tab(url, title, folder_id, space, ctx, sync_id=None, empty=False):
+    entry = {"url": url, "triggeringPrincipal_base64": '{"3":{}}'}
+    if title:
+        entry["title"] = title
+    return {
+        "entries": [entry],
+        "lastAccessed": _now_ms(),
+        "pinned": True,
+        "hidden": False,
+        "groupId": folder_id,
+        "zenWorkspace": space,
+        "zenSyncId": sync_id or f"{_now_ms()}-{uuid.uuid4()}",
+        "zenEssential": False,
+        "zenDefaultUserContextId": None if empty else "true",
+        "zenPinnedIcon": None,
+        "zenIsEmpty": empty,
+        "zenHasStaticIcon": False,
+        "zenGlanceId": None,
+        "zenIsGlance": False,
+        "_zenPinnedInitialState": {
+            "entry": {k: v for k, v in entry.items() if k != "triggeringPrincipal_base64"},
+            "image": None,
+        },
+        "zenLiveFolderItemId": None,
+        "searchMode": None,
+        "userContextId": 0 if empty else ctx,
+        "attributes": {},
+        "index": 1,
+        "userTypedValue": "",
+        "userTypedClear": 0,
+        "image": None,
+    }
+
+
+def _space(data, wanted):
+    spaces = data.get("spaces") or []
+    for s in spaces:
+        if wanted in (s.get("uuid"), s.get("name")):
+            return s
+    if not wanted and spaces:
+        return spaces[0]
+    raise SystemExit(f"space {wanted!r} not found; have: "
+                     + ", ".join(s.get("name", "?") for s in spaces))
+
+
+def apply(data, cfg, remove=False):
+    space = _space(data, cfg.get("space"))
+    sid, ctx = space["uuid"], space.get("containerTabId") or 0
+    name = cfg["name"]
+    icon = cfg.get("icon")
+    if icon and "/" not in icon:
+        icon = f"chrome://browser/skin/zen-icons/selectable/{icon}.svg"
+
+    tabs = data.setdefault("tabs", [])
+    folders = data.setdefault("folders", [])
+    groups = data.setdefault("groups", [])
+
+    folder = next((f for f in folders if f.get("name") == name
+                   and f.get("workspaceId") == sid and not f.get("parentId")), None)
+    old_tabs, pos = [], None
+    if folder:
+        fid = folder["id"]
+        for i, t in enumerate(tabs):
+            if t.get("groupId") == fid:
+                pos = i if pos is None else pos
+                old_tabs.append(t)
+        tabs[:] = [t for t in tabs if t.get("groupId") != fid]
+        if remove:
+            folders.remove(folder)
+            groups[:] = [g for g in groups if g.get("id") != fid]
+            return f"removed folder {name!r} ({len(old_tabs)} tabs)"
+    elif remove:
+        return f"folder {name!r} not present, nothing to remove"
+    else:
+        fid = f"{_now_ms()}-{random.randint(10, 99)}"
+        after = cfg.get("after")
+        anchor = next((f for f in folders if f.get("name") == after
+                       and f.get("workspaceId") == sid), None) if after else None
+        if anchor:
+            idx = [i for i, t in enumerate(tabs) if t.get("groupId") == anchor["id"]]
+            pos = idx[-1] + 1 if idx else None
+        if pos is None:   # top: before the first normal pinned tab of the space
+            pos = next((i for i, t in enumerate(tabs) if t.get("pinned")
+                        and not t.get("zenEssential") and t.get("zenWorkspace") == sid),
+                       None)
+        if pos is None:   # after the last pinned tab overall
+            pinned = [i for i, t in enumerate(tabs) if t.get("pinned")]
+            pos = pinned[-1] + 1 if pinned else 0
+        folder = {
+            "pinned": True, "splitViewGroup": False, "id": fid, "name": name,
+            "collapsed": bool(cfg.get("collapsed", False)), "saveOnWindowClose": True,
+            "parentId": None,
+            "prevSiblingInfo": {"type": "group", "id": anchor["id"]} if anchor else None,
+            "emptyTabIds": [], "userIcon": icon, "workspaceId": sid,
+        }
+        folders.append(folder)
+
+    # folder placeholder tab (Zen keeps one empty about:blank tab per folder)
+    empty = next((t for t in old_tabs if t.get("zenIsEmpty")), None) \
+        or _new_tab("about:blank", None, fid, sid, ctx, empty=True)
+    by_url = {_tab_url(t): t for t in old_tabs if not t.get("zenIsEmpty")}
+    new_tabs = [empty]
+    for item in cfg["tabs"]:
+        keep = by_url.get(item["url"])
+        t = _new_tab(item["url"], item.get("title"), fid, sid, ctx,
+                     sync_id=keep.get("zenSyncId") if keep else None)
+        new_tabs.append(t)
+    tabs[pos:pos] = new_tabs
+
+    folder["name"] = name
+    if icon:
+        folder["userIcon"] = icon
+    folder["emptyTabIds"] = [empty["zenSyncId"]]
+    group = next((g for g in groups if g.get("id") == fid), None)
+    if not group:
+        group = {"pinned": True, "splitView": False, "id": fid, "name": name,
+                 "color": "zen-workspace-color",
+                 "collapsed": folder["collapsed"], "saveOnWindowClose": True}
+        groups.append(group)
+    group["name"] = name
+    verb = "updated" if old_tabs else "added"
+    return f"{verb} folder {name!r} in space {space.get('name')!r} with {len(cfg['tabs'])} tabs"
+
+
+def show(data):
+    spaces = {s["uuid"]: s.get("name") for s in data.get("spaces", [])}
+    for f in data.get("folders", []):
+        ftabs = [t for t in data.get("tabs", []) if t.get("groupId") == f["id"]]
+        real = [t for t in ftabs if not t.get("zenIsEmpty")]
+        print(f"[folder] {f['name']}  id={f['id']}  space={spaces.get(f.get('workspaceId'))}"
+              f"  collapsed={f.get('collapsed')}  tabs={len(real)}"
+              f" (+{len(ftabs) - len(real)} placeholder)")
+        for t in ftabs:
+            if t.get("zenIsEmpty"):
+                continue
+            title = ((t.get("_zenPinnedInitialState") or {}).get("entry") or {}).get("title") \
+                or (t.get("entries") or [{}])[0].get("title", "")
+            print(f"    {title[:28]:<28} {_tab_url(t)}  ctx={t.get('userContextId')}")
+    order = [t.get("groupId") or ("E" if t.get("zenEssential") else ("P" if t.get("pinned") else "-"))
+             for t in data.get("tabs", [])]
+    names = {f["id"]: f["name"] for f in data.get("folders", [])}
+    seq = []
+    for o in order:
+        label = names.get(o, {"E": "essential", "P": "pinned", "-": "unpinned"}.get(o, o))
+        if not seq or seq[-1][0] != label:
+            seq.append([label, 0])
+        seq[-1][1] += 1
+    print("tab order:", " > ".join(f"{l}x{c}" for l, c in seq))
+    print(f"groups: {[g['name'] for g in data.get('groups', [])]}  "
+          f"tabs total: {len(data.get('tabs', []))}")
+
+
+# ----------------------------------------------------------------------- main
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("config", nargs="?",
+                    default=os.path.expanduser("~/.config/zen-folder/server.json"),
+                    help="folder definition (JSON: name, space, icon, after, tabs[])")
+    ap.add_argument("--profile", help="Zen profile dir (default: most recently used)")
+    ap.add_argument("--file", help="session file to read (default: <profile>/zen-sessions.jsonlz4)")
+    ap.add_argument("--out", help="write here instead of in place (no running check, no backup)")
+    ap.add_argument("--show", action="store_true", help="print folders and exit")
+    ap.add_argument("--remove", action="store_true", help="remove the folder instead")
+    ap.add_argument("--wait", action="store_true", help="wait for Zen to exit, then apply")
+    ap.add_argument("--interval", type=float, default=3.0)
+    args = ap.parse_args()
+
+    if args.file:
+        session = args.file
+        profile = os.path.dirname(os.path.abspath(session))
+    else:
+        profile = args.profile or find_profile()
+        session = os.path.join(profile, "zen-sessions.jsonlz4")
+
+    if args.show:
+        print(f"session: {session}")
+        show(read_session(session))
+        return
+
+    with open(args.config, encoding="utf-8") as f:
+        cfg = json.load(f)
+
+    if not args.out:
+        if zen_running(profile):
+            if not args.wait:
+                raise SystemExit("Zen is running on this profile: close it first, or use --wait")
+            print(f"waiting for Zen to exit ({profile})", flush=True)
+            while zen_running(profile):
+                time.sleep(args.interval)
+        # Zen writes the session file while quitting: wait until it settles
+        last = None
+        while True:
+            st = os.stat(session)
+            cur = (st.st_mtime_ns, st.st_size)
+            if cur == last:
+                break
+            last = cur
+            time.sleep(2)
+        if zen_running(profile):
+            raise SystemExit("Zen started again before the change was written, re-run")
+
+    data = read_session(session)
+    msg = apply(data, cfg, remove=args.remove)
+
+    if args.out:
+        write_session(args.out, data)
+        print(f"{msg} -> {args.out}")
+        return
+    backup = f"{session}.zen-folder-{time.strftime('%Y%m%d-%H%M%S')}.bak"
+    shutil.copy2(session, backup)
+    write_session(session, data)
+    print(f"{msg}\nbackup: {backup}")
+
+
+if __name__ == "__main__":
+    main()
