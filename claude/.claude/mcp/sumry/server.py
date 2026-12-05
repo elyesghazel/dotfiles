@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import tools  # noqa: E402
 import tools_more  # noqa: E402
+import tools_recv  # noqa: E402
 from client import SumryClient, SumryError  # noqa: E402
 
 PROTOCOL_VERSION = "2025-06-18"
@@ -116,10 +117,37 @@ TOOLS = [
                 "account": _ACCOUNT,
                 "description": {"type": "string", "description": "Short note, e.g. 'Migros'."},
                 "date": _DATE,
+                "repay": {
+                    "description": "Someone pays (part of) this expense back: a name ('Levin') for all of it, or {person, amount} / {person, share: 0.5}. Their part is left out of spending stats and budgets. Omit it and a matching repayment rule may apply.",
+                    "anyOf": [{"type": "string"}, {"type": "object", "properties": {"person": {"type": "string"}, "amount": {"type": "number"}, "share": {"type": "number"}}, "required": ["person"]}],
+                },
             },
             "required": ["amount", "category", "account"],
         },
         "handler": tools.log_transaction,
+    },
+    {
+        "name": "sumry_receivables",
+        "description": "Money others owe Elyes for things he paid (Rückzahlung erwartet). action: list (default; open per person, status open|settled|all), create (transaction_id + person, amount or share), settle (receivable_ids or person; incoming_transaction_id = the TWINT/transfer that paid it, omit for cash/forgiven), suggestions (incoming money that looks like a repayment), delete, rules / add_rule (pattern + person + share: a merchant's default payer, also used by the import) / delete_rule, aliases (person + aliases: how the payer appears in bank texts).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["list", "create", "settle", "suggestions", "delete", "rules", "add_rule", "delete_rule", "aliases"]},
+                "status": {"type": "string", "enum": ["open", "settled", "all"]},
+                "transaction_id": {"type": "string", "description": "The expense (id or id prefix)."},
+                "person": {"type": "string"},
+                "amount": {"type": "number"},
+                "share": {"type": "number", "description": "0 < share <= 1."},
+                "receivable_ids": {"type": "array", "items": {"type": "string"}},
+                "incoming_transaction_id": {"type": "string"},
+                "note": {"type": "string"},
+                "pattern": {"type": "string", "description": "Text in the booking, e.g. 'ALAA ISMAIL'."},
+                "rule_id": {"type": "string"},
+                "days": {"type": "integer"},
+                "aliases": {"type": "array", "items": {"type": "string"}},
+            },
+        },
+        "handler": tools_recv.receivables,
     },
     {
         "name": "sumry_transfer",

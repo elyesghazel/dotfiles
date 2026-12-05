@@ -273,25 +273,31 @@ def list_categories(client: SumryClient, kind=None, include_inactive=False, **_)
 
 
 def log_transaction(
-    client: SumryClient, amount, category, account, description=None, date=None, **_
+    client: SumryClient, amount, category, account, description=None, date=None, repay=None, **_
 ) -> str:
+    from tools_recv import repay_body
+
     target = resolve_account(client, account)
-    created = client.post(
-        "/api/transactions/",
-        {
-            "amount": abs(float(amount)),
-            "description": description,
-            "categoryLabel": category,
-            "date": _iso(date),
-            "userAccountId": target["id"],
-        },
-    )
+    body = {
+        "amount": abs(float(amount)),
+        "description": description,
+        "categoryLabel": category,
+        "date": _iso(date),
+        "userAccountId": target["id"],
+    }
+    if repay_body(repay):
+        body["repay"] = repay_body(repay)
+    created = client.post("/api/transactions/", body)
     kind = (created or {}).get("kind", "?")
     return (
         f"Logged **{money(created.get('amount'))} {CURRENCY}** ({kind}) "
         f"as _{created.get('categoryLabel')}_ on **{target['accountName']}** "
         f"({_day(created.get('date'))}).\n\n"
         f"Balance {money(created.get('balanceBefore'))} → **{money(created.get('balanceAfter'))} {CURRENCY}**."
+        + "".join(
+            f"\n\n{r['person']} pays back **{money(r['amount'])} {CURRENCY}** (open; your share {money(created.get('ownAmount'))})."
+            for r in (created.get("receivables") or [])
+        )
     )
 
 
