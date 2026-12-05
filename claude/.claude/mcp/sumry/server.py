@@ -299,12 +299,13 @@ TOOLS = [
     },
     {
         "name": "sumry_import",
-        "description": "Preview a bank statement file (PostFinance PDF, camt.053 XML or CSV) on this machine for an account. Nothing is booked. Returns an import id, whether opening + rows = closing, the rows already logged (matched by amount within 3 days, splits like top-up + fee) and the new rows, plus the account's entries from that period that matched nothing, so the open rows can be checked by hand. IBANs arrive masked. Then sumry_import_commit.",
+        "description": "Preview a bank statement file (PostFinance PDF, camt.053 XML or CSV) on this machine for an account. Nothing is booked. Returns an import id, the balance check (opening + rows = closing), rows that could not be read, and every row as logged (green), probable (yellow: FX fee difference, several rows logged as one sum, or +/- rows logged as their difference) or new (red, with FX details and repayment suggestions), plus the account's entries from that period that matched nothing. IBANs arrive masked. Then sumry_import_commit.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "file": {"type": "string", "description": "Path to the statement file, e.g. ~/inbox/kontoauszug-oktober.pdf."},
                 "account": _ACCOUNT,
+                "current_balance": {"type": "number", "description": "Optional: the bank balance today (from the banking app); the preview then lists how much is still unlogged after the statement."},
             },
             "required": ["file", "account"],
         },
@@ -321,6 +322,9 @@ TOOLS = [
                 "categories": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Line number -> exact category label."},
                 "default_expense_category": {"type": "string"},
                 "default_income_category": {"type": "string"},
+                "confirm": {"type": "array", "items": {"type": "integer"}, "description": "Probable (yellow) lines Elyes confirmed; their logged entry is set to the amount the bank booked (fee differences). Nothing new is booked for them."},
+                "repay": {"type": "object", "additionalProperties": {}, "description": "Line number -> person (string) or {person, amount}: someone pays (part of) that expense back. Rows with a rule suggestion get it by default."},
+                "settle": {"type": "boolean", "description": "Default true: incoming rows with a repayment suggestion settle those receivables."},
             },
             "required": ["import_id"],
         },

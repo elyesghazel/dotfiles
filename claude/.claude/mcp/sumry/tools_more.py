@@ -56,7 +56,17 @@ def _format_for(path: Path) -> tuple[str, bool]:
     raise SumryError(f"{path.name}: use a PDF statement, a camt.053 XML or a CSV export.")
 
 
-def import_preview(client: SumryClient, file, account, **_) -> str:
+def _fx(r: dict) -> str:
+    o, fee = r.get("original"), r.get("fee")
+    parts = []
+    if o:
+        parts.append(f"{o.get('currency')} {money(o.get('amount'))}")
+    if fee is not None:
+        parts.append(f"fee {money(fee)}")
+    return " + ".join(parts)
+
+
+def import_preview(client: SumryClient, file, account, current_balance=None, **_) -> str:
     path = Path(file).expanduser()
     if not path.is_file():
         raise SumryError(f"No file at {path}.")
@@ -65,6 +75,8 @@ def import_preview(client: SumryClient, file, account, **_) -> str:
     fmt, binary = _format_for(path)
     acc = resolve_account(client, account)
     body = {"accountId": acc["id"], "format": fmt, "fileName": path.name}
+    if current_balance is not None:
+        body["currentBalance"] = float(current_balance)
     if binary:
         body["fileBase64"] = base64.b64encode(path.read_bytes()).decode()
     else:
@@ -77,45 +89,67 @@ def import_preview(client: SumryClient, file, account, **_) -> str:
     for k in [k for k, v in _IMPORTS.items() if time.time() - v["at"] > 6 * 3600]:
         _IMPORTS.pop(k, None)
 
-    matched = [r for r in rows if r.get("duplicate")]
-    new = [r for r in rows if not r.get("duplicate")]
+    # Servers before import v2 only send `duplicate`.
+    def status(r):
+        return r.get("status") or ("logged" if r.get("duplicate") else "new")
+    logged = [r for r in rows if status(r) == "logged"]
+    probable = [r for r in rows if status(r) == "probable"]
+    new = [r for r in rows if status(r) == "new"]
+    unread = p.get("unread") or []
+
     out = [f"## Import preview `{import_id}` → {acc.get('accountName')}", ""]
     period = f"{p.get('statementFrom') or '?'} – {p.get('statementTo') or '?'}"
     out.append(
-        f"Format **{p.get('format')}** · period {period} · opening {money(p.get('statementOpeningBalance'))} · "
-        f"closing {money(p.get('statementClosingBalance'))} · **{len(rows)} rows: {len(matched)} already logged, {len(new)} new**"
+        f"Format **{p.get('format')}** · period {period} · **{len(rows)} rows: {len(logged)} logged 🟢, "
+        f"{len(probable)} probable 🟡, {len(new)} new 🔴" + (f", {len(unread)} unreadable ⚠" if unread else "") + "**"
     )
-    ok = p.get("balanceOk")
-    if ok is True:
-        out.append("Rows add up: ✓ opening + rows = closing, every booking was read.")
-    elif ok is False:
+    b = p.get("balance")
+    if b:
+        line = (f"Balance check: opening {money(b.get('opening'))} + {money(b.get('credits'))} − {money(b.get('debits'))} "
+                f"= {money(b.get('computedClosing'))}, statement closing {money(b.get('closing'))}")
+        out.append(line + (" ✓" if b.get("ok") else f" ✗ off by {money(b.get('diff'))}"))
+    elif p.get("balanceOk") is not None:
+        out.append("Rows add up: ✓" if p.get("balanceOk") else "Rows add up: ✗")
+    c = p.get("current")
+    if c:
         out.append(
-            f"Rows add up: ✗ opening + rows = {money(p.get('computedClosingBalance'))}, statement says "
-            f"{money(p.get('statementClosingBalance'))}. The reader missed or misread something."
+            f"Bank today {money(c.get('bankBalance'))} vs Sumry {money(c.get('sumryBalance'))}: gap {money(c.get('gap'))}; "
+            f"new rows + fee differences explain {money(c.get('newRowsNet'))}; **still unlogged {money(c.get('unexplained'))}** "
+            "(bookings after the statement end, cash, typos)."
         )
-    notes = [w for w in (p.get("warnings") or []) if not w.lower().lstrip().startswith("diagnostics")]
-    if notes:
-        out.append("Warnings: " + "; ".join(notes[:6]))
     if any(w.lower().lstrip().startswith("diagnostics") for w in (p.get("warnings") or [])):
         out.append("The file could not be read fully; the preview carries a redacted diagnostics block.")
 
-    out += ["", "### New rows (not matched to any entry)"]
+    if unread:
+        out += ["", "### ⚠ Could not read (check these in the banking app)"]
+        out.append(table(["Line", "Reason", "Text"], [[u["line"], u["reason"], _cut(u.get("text"), 70)] for u in unread]))
+    if probable:
+        out += ["", "### 🟡 Probably logged already - confirm with `confirm` in sumry_import_commit"]
+        out.append(table(
+            ["Line", "Date", "Text", "CHF", "Matches", "Why", "Group"],
+            [[r["line"], r["date"], _cut(r.get("description"), 30), _signed(r.get("kind"), r.get("amount")),
+              _cut(r.get("matchNote"), 40), _cut(r.get("reason"), 50), r.get("group") or ""] for r in probable],
+            {3},
+        ))
+    out += ["", "### 🔴 New"]
     out.append(table(
-        ["Line", "Date", "Booked", "Text", "CHF", "Rule category"],
-        [[r["line"], r["date"], r.get("bookingDate") or "", _cut(r.get("description")), _signed(r.get("kind"), r.get("amount")), r.get("categoryLabel") or "—"] for r in new],
-        {4},
+        ["Line", "Date", "Text", "CHF", "FX", "Rule category", "Suggestion"],
+        [[r["line"], r["date"], _cut(r.get("description"), 40), _signed(r.get("kind"), r.get("amount")), _fx(r),
+          r.get("categoryLabel") or "—",
+          (f"repay: {r['repay']['person']} {money(r['repay']['amount'])}" if r.get("repay") else
+           (r["settle"]["label"] if r.get("settle") else ""))] for r in new],
+        {3},
     ))
-    if matched:
-        out += ["", "### Already logged"]
+    if logged:
+        out += ["", "### 🟢 Already logged"]
         out.append(table(
             ["Line", "Date", "CHF", "Matched"],
-            [[r["line"], r["date"], _signed(r.get("kind"), r.get("amount")), _cut(r.get("matchNote") or "same amount nearby", 70)] for r in matched],
+            [[r["line"], r["date"], _signed(r.get("kind"), r.get("amount")), _cut(r.get("matchNote") or "same amount nearby", 70)] for r in logged],
             {2},
         ))
 
-    # The entries nothing matched, so the open rows can be checked against them right here.
     if new:
-        used = {i for r in matched for i in (r.get("matchIds") or ([r["duplicateOfId"]] if r.get("duplicateOfId") else []))}
+        used = {i for r in logged + probable for i in (r.get("matchIds") or ([r["duplicateOfId"]] if r.get("duplicateOfId") else []))}
         days = [r["date"] for r in rows] + [r["bookingDate"] for r in rows if r.get("bookingDate")]
         lo = (dt.date.fromisoformat(min(days)) - dt.timedelta(days=WINDOW_DAYS)).isoformat()
         hi = (dt.date.fromisoformat(max(days)) + dt.timedelta(days=WINDOW_DAYS)).isoformat()
@@ -142,12 +176,13 @@ def import_preview(client: SumryClient, file, account, **_) -> str:
 
 def import_commit(
     client: SumryClient, import_id, lines=None, categories=None, default_expense_category=None,
-    default_income_category=None, **_
+    default_income_category=None, confirm=None, repay=None, settle=True, **_
 ) -> str:
     saved = _IMPORTS.get((import_id or "").strip())
     if not saved:
         raise SumryError(f"No preview `{import_id}` in this session (they last 6 h). Run sumry_import again.")
     rows = saved["preview"].get("rows") or []
+    by_line = {r["line"]: r for r in rows}
     if lines:
         wanted = {int(x) for x in lines}
         chosen = [r for r in rows if r["line"] in wanted]
@@ -155,25 +190,58 @@ def import_commit(
         if missing:
             raise SumryError(f"Lines not in the preview: {sorted(missing)}")
     else:
-        chosen = [r for r in rows if not r.get("duplicate")]
-    if not chosen:
+        chosen = [r for r in rows if (r.get("status") or ("logged" if r.get("duplicate") else "new")) == "new"]
+
+    # Confirmed probable rows: book nothing, but set the logged entry to the bank's amount.
+    adjust = []
+    for ln in confirm or []:
+        r = by_line.get(int(ln))
+        if not r or r.get("status") != "probable":
+            raise SumryError(f"Line {ln} is not a probable match.")
+        if r.get("diff") in (None, 0) or not r.get("matchIds"):
+            continue
+        group = [x for x in rows if r.get("group") and x.get("group") == r["group"]] or [r]
+        bank = sum(float(x["amount"]) for x in group if x.get("kind") == r.get("kind"))
+        entry = r["matchIds"][0]
+        if all(a["entryId"] != entry for a in adjust):
+            adjust.append({"entryId": entry, "amount": round(bank, 2)})
+    if not chosen and not adjust:
         raise SumryError("Nothing to book.")
+
     cats = {int(k): v for k, v in (categories or {}).items()}
+    repays = {int(k): v for k, v in (repay or {}).items()}
+
+    def row_body(r):
+        b = {
+            "line": r["line"], "date": r["date"], "description": r.get("description"), "amount": r["amount"],
+            "kind": r["kind"], "categoryLabel": cats.get(r["line"]) or r.get("categoryLabel"),
+        }
+        fx = _fx(r)
+        if fx:
+            b["note"] = fx
+        rp = repays.get(r["line"])
+        if isinstance(rp, str):
+            rp = {"person": rp}
+        if rp is None and r.get("repay"):
+            rp = {"person": r["repay"]["person"], "amount": r["repay"]["amount"]}
+        if rp and rp.get("person"):
+            b["repay"] = {"person": rp["person"], **({"amount": rp["amount"]} if rp.get("amount") is not None else {})}
+        if settle and r.get("settle"):
+            b["settle"] = {"receivableIds": r["settle"]["receivableIds"]}
+        return b
+
     body = {
         "accountId": saved["accountId"],
-        "rows": [
-            {
-                "line": r["line"], "date": r["date"], "description": r.get("description"), "amount": r["amount"],
-                "kind": r["kind"], "categoryLabel": cats.get(r["line"]) or r.get("categoryLabel"),
-            }
-            for r in chosen
-        ],
+        "rows": [row_body(r) for r in chosen],
         "defaultExpenseCategory": default_expense_category,
         "defaultIncomeCategory": default_income_category,
+        "adjust": adjust,
     }
     res = client.post("/api/import/commit", body)
     skipped = res.get("skipped") or []
     out = [f"Booked **{res.get('booked', 0)}** of {len(chosen)} rows into {saved['accountName']}."]
+    if adjust:
+        out.append(f"Set {res.get('adjusted', 0)} of {len(adjust)} logged entries to the bank's amount.")
     if skipped:
         out.append("Skipped: " + "; ".join(f"line {s['line']}: {s['reason']}" for s in skipped[:12]))
     return "\n".join(out)
