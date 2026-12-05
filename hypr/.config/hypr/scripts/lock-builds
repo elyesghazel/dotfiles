@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""lock-builds - hyprlock label: build jobs the VPS offloaded to this PC (offload / offload-guard).
+
+Reads ~/.local/state/offload/jobs/*, one file per running job. The bar is an estimate from the
+last successful run of the same command (~/.local/state/offload/durations); a first run shows a
+moving dot instead. Prints nothing when no job runs, so other machines show nothing.
+"""
+import glob, os, subprocess, time
+
+STATE = os.path.expanduser("~/.local/state/offload")
+CELLS = 14
+ON, OFF, DIM, INK, WARN = "##dcdcdc", "##333333", "##8a8a8a", "##ffffff", "##d9ad5b"
+
+
+def esc(t):
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def span(col, t):
+    return f"<span foreground='{col}'>{t}</span>"
+
+
+def fmt(sec):
+    sec = int(sec)
+    return f"{sec // 60}m {sec % 60:02d}s" if sec >= 60 else f"{sec}s"
+
+
+def last_duration(key):
+    try:
+        for line in reversed(open(os.path.join(STATE, "durations")).read().splitlines()):
+            k, _, d = line.partition(" ")
+            if k == key and d.isdigit():
+                return int(d)
+    except OSError:
+        pass
+    return None
+
+
+def frozen(unit):
+    out = subprocess.run(["systemctl", "--user", "show", unit + ".scope", "-p", "FreezerState", "--value"],
+                         capture_output=True, text=True).stdout.strip()
+    return out == "frozen"
+
+
+out = []
+now = time.time()
+for path in sorted(glob.glob(os.path.join(STATE, "jobs", "*"))):
+    try:
+        job = dict(l.split("=", 1) for l in open(path).read().splitlines() if "=" in l)
+    except OSError:
+        continue
+    unit = job.get("unit", "")
+    if unit and subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit + ".scope"]).returncode:
+        continue  # stale file from a killed job
+    elapsed = now - int(job.get("start", now))
+    cmd = job.get("cmd", "").strip()
+    cmd = cmd if len(cmd) <= 46 else cmd[:45] + "…"
+    est = last_duration(job.get("key", ""))
+    if est:
+        frac = min(elapsed / est, 0.99)
+        n = round(frac * CELLS)
+        bar = span(ON, "▰" * n) + span(OFF, "▱" * (CELLS - n))
+        tail = f"{int(frac * 100)}%  {fmt(elapsed)} / ~{fmt(est)}"
+    else:
+        i = int(elapsed) % CELLS
+        bar = span(OFF, "▱" * i) + span(ON, "▰") + span(OFF, "▱" * (CELLS - i - 1))
+        tail = f"{fmt(elapsed)}  first run"
+    state = span(WARN, "paused for game") if frozen(unit) else span(DIM, "building")
+    out.append(f"{state}  {span(INK, esc(job.get('label', '?')))}\n"
+               f"{span(DIM, esc(cmd))}\n{bar}  {span(DIM, tail)}")
+print("\n\n".join(out))
