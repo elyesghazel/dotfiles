@@ -193,22 +193,32 @@ def list_transactions(
     return header + note
 
 
+def _own(t: dict) -> float:
+    """The part that is really Elyes' own: what others pay back is not his spending or income."""
+    own = t.get("ownAmount")
+    return own if own is not None else (t.get("amount") or 0)
+
+
 def summary(client: SumryClient, month=None, **_) -> str:
     since, until, label = _month_bounds(month)
     transactions = [t for t in (client.get("/api/transactions/") or []) if _in_window(t, since, until)]
     accounts = _accounts(client)
 
-    income = sum(t.get("amount") or 0 for t in transactions if t.get("kind") == "INCOME")
-    expense = sum(t.get("amount") or 0 for t in transactions if t.get("kind") == "EXPENSE")
+    income = sum(_own(t) for t in transactions if t.get("kind") == "INCOME")
+    expense = sum(_own(t) for t in transactions if t.get("kind") == "EXPENSE")
     net = income - expense
 
     by_category: dict[str, float] = defaultdict(float)
     for t in transactions:
         if t.get("kind") == "EXPENSE":
-            by_category[t.get("categoryLabel") or "(uncategorised)"] += t.get("amount") or 0
+            by_category[t.get("categoryLabel") or "(uncategorised)"] += _own(t)
     top = sorted(by_category.items(), key=lambda kv: kv[1], reverse=True)[:8]
 
     total = sum(a.get("currentBalance") or 0 for a in accounts)
+    try:
+        expected = (client.get("/api/receivables") or {}).get("totalOpen") or 0
+    except SumryError:
+        expected = 0  # older server without receivables
     balances = table(
         ["Account", CURRENCY],
         [
@@ -227,7 +237,8 @@ def summary(client: SumryClient, month=None, **_) -> str:
         f"## Sumry — {label}\n\n"
         f"**Net worth {money(total)} {CURRENCY}**\n\n"
         f"{balances}\n\n"
-        f"### Cashflow\n\n"
+        + (f"Expected back from others: **{money(expected)} {CURRENCY}** (not counted as money yet).\n\n" if expected else "")
+        + f"### Cashflow (own share; paid-back parts left out)\n\n"
         f"| | {CURRENCY} |\n| --- | ---: |\n"
         f"| Income | {money(income)} |\n"
         f"| Expenses | {money(expense)} |\n"
@@ -243,7 +254,7 @@ def monthly_trend(client: SumryClient, months=6, **_) -> str:
     for t in transactions:
         kind = t.get("kind")
         if kind in ("INCOME", "EXPENSE"):
-            buckets[_day(t.get("date"))[:7]][kind] += t.get("amount") or 0
+            buckets[_day(t.get("date"))[:7]][kind] += _own(t)
 
     ordered = sorted(buckets.items(), reverse=True)[: max(1, int(months))]
     rows = [
