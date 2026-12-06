@@ -128,7 +128,7 @@ TOOLS = [
     },
     {
         "name": "sumry_receivables",
-        "description": "Money others owe Elyes for things he paid (Rückzahlung erwartet). action: list (default; open per person, status open|settled|all), create (transaction_id + person, amount or share), settle (receivable_ids or person; incoming_transaction_id = the TWINT/transfer that paid it, omit for cash/forgiven), suggestions (incoming money that looks like a repayment), delete, rules / add_rule (pattern + person + share: a merchant's default payer, also used by the import) / delete_rule, aliases (person + aliases: how the payer appears in bank texts).",
+        "description": "Money others owe Elyes for things he paid (Rückzahlung erwartet). action: list (default; open per person, status open|settled|all), create (transaction_id + person, amount or share), settle (receivable_ids or person; into_account = the account the repayment arrived on, books it as income that does not count as income and raises the balance, category = income category, default the last repayment's; incoming_transaction_id = an incoming entry already booked that paid it; without incoming_transaction_id or into_account it marks it forgiven and books nothing), suggestions (incoming money that looks like a repayment), delete, rules / add_rule (pattern + person + share: a merchant's default payer, also used by the import) / delete_rule, aliases (person + aliases: how the payer appears in bank texts).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -139,7 +139,10 @@ TOOLS = [
                 "amount": {"type": "number"},
                 "share": {"type": "number", "description": "0 < share <= 1."},
                 "receivable_ids": {"type": "array", "items": {"type": "string"}},
-                "incoming_transaction_id": {"type": "string"},
+                "incoming_transaction_id": {"type": "string", "description": "settle: an incoming entry already booked that paid it."},
+                "into_account": {**_ACCOUNT, "description": "settle: the account the repaid money arrived on; books it now (balance up, not income). " + _ACCOUNT["description"]},
+                "category": {"type": "string", "description": "settle with into_account: income category label. Omit and the server picks the last repayment's category, else a 'Rückzahlung'-like one."},
+                "date": {"type": "string", "description": "settle: YYYY-MM-DD the money arrived (into_account) or was forgiven. Defaults to today."},
                 "note": {"type": "string"},
                 "pattern": {"type": "string", "description": "Text in the booking, e.g. 'ALAA ISMAIL'."},
                 "rule_id": {"type": "string"},

@@ -4,7 +4,7 @@ from __future__ import annotations
 from urllib.parse import quote
 
 from client import SumryClient, SumryError
-from tools import _day, money, resolve_transaction_id, table
+from tools import _day, money, resolve_account, resolve_transaction_id, table
 
 
 def _cut(text, n=45):
@@ -62,7 +62,8 @@ def _resolve_receivables(client: SumryClient, refs: list[str]) -> list[str]:
 
 def receivables(
     client: SumryClient, action="list", status="open", transaction_id=None, person=None, amount=None, share=None,
-    receivable_ids=None, incoming_transaction_id=None, note=None, pattern=None, rule_id=None, days=45, aliases=None, **_
+    receivable_ids=None, incoming_transaction_id=None, note=None, pattern=None, rule_id=None, days=45, aliases=None,
+    into_account=None, category=None, date=None, **_
 ) -> str:
     action = (action or "list").lower()
     if action == "list":
@@ -103,12 +104,36 @@ def receivables(
         allocations = [{"receivableId": i} for i in ids]
         if amount is not None and len(ids) == 1:
             allocations[0]["amount"] = abs(float(amount))
+        if incoming_transaction_id and into_account:
+            raise SumryError("Give incoming_transaction_id (money already booked) or into_account (book it now), not both.")
         body = {"allocations": allocations, "note": note}
         if incoming_transaction_id:
             body["transactionId"] = resolve_transaction_id(client, incoming_transaction_id)
+        elif into_account:
+            target = resolve_account(client, into_account)
+            deposit = {"accountId": target["id"]}
+            if category:
+                deposit["categoryLabel"] = category
+            if date:
+                deposit["date"] = str(date).strip()[:10]
+            body["deposit"] = deposit
+        elif date:
+            body["date"] = str(date).strip()[:10]
         done = client.post("/api/receivables/settle", body) or []
         left = sum(float(r.get("open") or 0) for r in done)
-        how = "with the incoming payment" if incoming_transaction_id else "outside Sumry (cash / forgiven)"
+        if into_account:
+            booked = [s for r in done for s in (r.get("settlements") or []) if s.get("booked")]
+            if not booked:
+                return (f"WARNING: settled {len(done)} item(s) but the server booked no money (its backend predates into_account). "
+                        "Undo the settlement and settle again with incoming_transaction_id after logging the income.")
+            last = booked[-1]
+            paid = sum(float(a.get("amount") or 0) for a in allocations) if all("amount" in a for a in allocations) else None
+            where = " · ".join(x for x in [last.get("accountName"), last.get("categoryLabel")] if x)
+            how = f"and booked the money{f' ({money(paid)} CHF)' if paid else ''} on {where or target['accountName']}; balance up, not counted as income"
+        elif incoming_transaction_id:
+            how = "with the incoming payment"
+        else:
+            how = "as forgiven / outside Sumry; nothing was booked, no balance changed"
         return f"Settled {len(done)} item(s) {how}." + (f" Still open on them: {money(left)} CHF." if left else "")
 
     if action == "delete":
