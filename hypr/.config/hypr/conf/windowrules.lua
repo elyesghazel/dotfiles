@@ -28,3 +28,12 @@ hl.window_rule({
     size   = "1500 940",
     center = true,
 })
+
+-- hyprwidgets: frosted glass behind the cards; the widgets fade themselves in and out
+hl.layer_rule({
+    name         = "hyprwidgets",
+    match        = { namespace = "^hyprwidgets$" },
+    blur         = true,
+    ignore_alpha = 0.2,
+    no_anim      = true,
+})
