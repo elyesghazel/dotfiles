@@ -19,3 +19,6 @@ claude/.claude/skills/synced/
 # machine's snapshot. The file stays on every box, it just is not shared.
 fish/.config/fish/fish_variables
 __pycache__/
+
+# vendored third-party skill (hardened copy, provenance in SOURCES.md)
+claude/.claude/skills/last30days/

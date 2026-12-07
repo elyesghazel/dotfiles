@@ -14,6 +14,7 @@ update a vendored skill, re-fetch the path below and diff it in.
 | `find-skills` | [vercel-labs/skills](https://github.com/vercel-labs/skills) | `skills/find-skills/` | 2026-06-11 |
 | `mmmmealplan` | [philippdubach/mmmmealplan](https://github.com/philippdubach/mmmmealplan) | repo root (minus `install.sh`) | 2026-10-14 |
 | `unslop` | [heydamir/unslop](https://github.com/heydamir/unslop) | `skills/unslop/` (minus `agents/openai.yaml`) | 2026-11-23 |
+| `last30days` | [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill) | `skills/last30days/` (hardened, gitignored, see below) | 2026-12-01 |
 
 Upstream folder hashes at vendor time:
 
@@ -24,6 +25,21 @@ find-skills       3013fdeb8a11b10b1eb795ec3ae8bfca38f7c26d
 mmmmealplan       64ae9a6a4d650e14971de3ff7277c77c5c9a3efc  (commit)
 unslop            620163eedb3529d9cd23a3994ed8d287d06f760d  (commit)
 ```
+
+## last30days (hardened, not tracked)
+
+Commit `28fc8d4f40f8a9b53278e562075b78fe333ee417` (v4.8.1). Re-apply on every update, after reviewing the diff:
+
+- dropped `assets/`, `agents/` and in `scripts/`: box_chrome_login, capture_brief_hook, setup-keychain,
+  setup-pass, build-skill, compare, test-v1-vs-v2, test_device_auth, evaluate_search_quality, verify_v3,
+  x_lane_parity, reddit_canary, watchlist, briefing
+- `scripts/lib/rust_accel.py` `engine_mode()` returns `python` (no native binary download)
+- `scripts/lib/github.py` no `gh auth token` fallback
+- `SKILL.md` "Local install rules" block (no setup, hooks, publish, installers or cookies)
+- `scripts/lib/env.py` `reddit_session_gate()` / `read_reddit_session_cookie()` read only
+  `~/.config/last30days/reddit_session` (written by `~/.local/bin/last30days-reddit-sync` on the VPS,
+  a separate account); no browser store is read
+- config in `~/.config/last30days/.env` (cookies off, local reasoning, `SETUP_COMPLETE=true`)
 
 ## Shared
 
