@@ -18,3 +18,4 @@ pcall(require, "zunder") -- global keybinds set in zunder with Ctrl+B
 require("conf.host")
 pcall(require, "zunder-setup")
 pcall(require, "hyprwidgets-setup")
+pcall(require, "halo-setup")
