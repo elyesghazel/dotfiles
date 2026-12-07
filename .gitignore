@@ -22,3 +22,6 @@ __pycache__/
 
 # vendored third-party skill (hardened copy, provenance in SOURCES.md)
 claude/.claude/skills/last30days/
+
+# claude code moves removed skills here
+claude/.claude/skills/.trash/
