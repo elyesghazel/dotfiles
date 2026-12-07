@@ -25,3 +25,7 @@ claude/.claude/skills/last30days/
 
 # claude code moves removed skills here
 claude/.claude/skills/.trash/
+
+# secrets: only the manifest is shared, anything else written here stays local
+secrets/.config/secrets/*
+!secrets/.config/secrets/manifest.tsv
