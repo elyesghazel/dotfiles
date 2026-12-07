@@ -185,6 +185,10 @@ without asking whenever a sub-task pays off, and always pass `model` (an omitted
   reformatting, summarising long output.
 - **Sonnet** (`model: "sonnet"`): normal, well-specified coding, config, writing, research.
 - **Opus** (`model: "opus"`): the hard core of a task. Give it a tight brief, then check what it returns.
+- **Qwen** (`qwen` command, VPS only, skill `qwen`): use it without asking, ahead of Haiku/Sonnet, for
+  well-specified coding with tests and read-only chores on long input, when nobody is waiting on the result.
+  Run it in the background and review everything it returns. Never for SlidePlate, mail, money, infra,
+  security or design.
 - **Cross-vendor review:** before calling a change to infra (`/opt/docker`, Traefik, firewall, ssh,
   backups, auth, secrets) done, get a Codex review of the diff via `delegate_task`
   (provider `codex`, model `gpt-6.2-sol`, effort high, read-only, no secrets in the brief). Fix what holds up.
