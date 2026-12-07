@@ -167,14 +167,24 @@ A task is done only when every point of it has proof from a tool, never "should 
 
 Threads default to Sonnet. Spend Opus where it pays off, without me having to switch.
 
-- **Haiku subagent** (`model: "haiku"`): mechanical work: bulk search, renames, log or file
-  sweeps, reformatting, summarising long output.
-- **Sonnet** (the main thread): normal coding, config, writing, debugging.
-- **Opus subagent** (`model: "opus"`): the hard core of a task: architecture or design decisions,
-  a bug two attempts didn't fix, security, money logic, concurrency, data migrations. Give it a tight
-  brief, then check what it returns.
-- When the whole thread is high stakes (infra I depend on, money, mail sent in my name, anything
-  hard to undo), say so in one line and suggest switching the thread to Opus. Keep working meanwhile.
+**Switch the thread yourself.** At the start of a thread, judge the task. If it is hard (a real feature,
+design or architecture, a nasty bug, security, money logic, concurrency, data migrations) or high stakes
+(infra I depend on, mail sent in my name, anything hard to undo), set this thread to Opus with
+`t3_thread_configure` (`claude-opus-5-5`, same instance) and tell me in one line. Don't ask first.
+
+- Small stuff (config, small fixes, search, mail, questions) stays on Sonnet.
+- The switch likely applies from my next message, so hard work in the current turn goes to an Opus subagent.
+- Mid-way through a long thread, switch only if really needed (the whole history gets re-cached). Prefer an
+  Opus subagent there. Same if a Sonnet attempt turns out weak.
+- Only switch your own top-level thread, never as a subagent or child.
+
+**Delegate with the right model, on your own.** This is a standing request for subagents: use them
+without asking whenever a sub-task pays off, and always pass `model` (an omitted one inherits the thread's).
+
+- **Haiku** (`model: "haiku"`): mechanical work: bulk search, renames, log or file sweeps,
+  reformatting, summarising long output.
+- **Sonnet** (`model: "sonnet"`): normal, well-specified coding, config, writing, research.
+- **Opus** (`model: "opus"`): the hard core of a task. Give it a tight brief, then check what it returns.
 - **Cross-vendor review:** before calling a change to infra (`/opt/docker`, Traefik, firewall, ssh,
   backups, auth, secrets) done, get a Codex review of the diff via `delegate_task`
   (provider `codex`, model `gpt-6.2-sol`, effort high, read-only, no secrets in the brief). Fix what holds up.
