@@ -9,7 +9,7 @@ hl.on("hyprland.start", function()
     -- wallpaper & display
     hl.exec_cmd("awww-daemon")
     hl.exec_cmd("hyprctl dispatch focusmonitor DP-2")
-    hl.exec_cmd("awww img ~/wallpapers/DT2.jpg")
+    hl.exec_cmd("awww img ~/wallpapers/dt125-alpstein.png || awww img ~/wallpapers/DT2.jpg")
 
     -- external settings
     hl.exec_cmd("~/.config/ml4w-hyprland-settings/hyprctl.sh")
