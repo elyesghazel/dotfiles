@@ -764,7 +764,7 @@ def cmd_waybar():
     current, upcoming = now_next(evs, now)
     text, cls = "", "idle"
     if current:
-        text, cls = f"{esc(short(current['title'], 26))}  <span alpha='55%'>until {current['end']:%H:%M}</span>", "now"
+        text, cls = f"{esc(short(current['title'], 26))}  <span alpha='55%'>{until(current['end'] - now)} left</span>", "now"
     elif upcoming and upcoming["start"] - now < dt.timedelta(hours=12):
         title = esc(short(upcoming["title"], 26))
         if upcoming["start"] - now < dt.timedelta(hours=1):
@@ -800,6 +800,9 @@ def cmd_waybar():
             label, color = due_label(r, now)
             lines.append(f"<span color='{color}'>{label:<11}</span>  {esc(short(r['title'], 40))}")
     tooltip = "\n".join(lines).strip() if lines else "Nothing in the next 3 days"
+    if text:  # status ring: blue while it runs, amber when it is close
+        ring = {"now": "#7fa6e0", "soon": "#e0b056"}.get(cls, "#7d7d84")
+        text = f"<span color='{ring}' weight='bold'>○</span>  {text}"
     print(json.dumps({"text": text, "class": cls, "tooltip": tooltip}))
 
 

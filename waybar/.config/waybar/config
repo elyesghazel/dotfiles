@@ -1,29 +1,35 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 34,
-    "margin": "10 10 0 10",
+    "height": 40,
+    "margin": "0",
     "spacing": 0,
     "reload_style_on_change": true,
 
-    "modules-left":   ["group/left"],
-    "modules-center": ["group/center"],
-    "modules-right":  ["group/right"],
+    "modules-left":   ["group/host", "group/spaces", "mpris", "wlr/taskbar", "custom/gcal"],
+    "modules-center": ["clock"],
+    "modules-right":  ["group/tray", "group/usage", "cpu", "memory", "group/system"],
 
-    "group/left": {
+    "group/host": {
         "orientation": "horizontal",
-        "modules": ["custom/start", "hyprland/workspaces", "wlr/taskbar", "mpris"]
+        "modules": ["custom/start"]
     },
 
-    "group/center": {
+    "group/spaces": {
         "orientation": "horizontal",
-        "modules": ["clock", "custom/gcal"]
+        "modules": ["hyprland/workspaces"]
     },
 
-    "group/right": {
+    "group/usage": {
         "orientation": "horizontal",
-        "modules": ["group/tray", "custom/claude", "cpu", "memory", "idle_inhibitor", "group/audio", "network", "custom/mouse", "bluetooth", "battery"]
+        "modules": ["custom/claude5h", "custom/claudeweek"]
     },
+
+    "group/system": {
+        "orientation": "horizontal",
+        "modules": ["idle_inhibitor", "group/audio", "network", "bluetooth", "custom/mouse", "battery"]
+    },
+
 
     "group/tray": {
         "orientation": "inherit",
@@ -77,8 +83,8 @@
         "format":         "{status_icon}  {title}",
         "format-paused":  "{status_icon}  {title}",
         "status-icons": {
-            "playing": "󰏤",
-            "paused":  "󰐊"
+            "playing": "<span font_family='lucide' size='105%' rise='-1.8pt'></span>",
+            "paused":  "<span font_family='lucide' size='105%' rise='-1.8pt'></span>"
         },
         "tooltip-format": "{artist} — {title}\n{album}",
         "on-click":       "playerctl play-pause",
@@ -92,9 +98,9 @@
 
     "clock": {
         "timezone": "Europe/Zurich",
-        "format":     "<span alpha='55%'>{0:%a %d}</span>   {0:%H:%M}",
-        "tooltip-format": "<tt>{calendar}</tt>",
-        "on-click":       "~/.config/waybar/scripts/gcal toggle",
+        "format":     "<span weight='600'>{0:%H:%M}</span>  <span alpha='62%'>{0:%a %d %b}</span>",
+        "tooltip-format": "{calendar}",
+        "on-click":       "~/.config/waybar/scripts/today-calendar",
         "on-click-right": "kitty --class=peaclock -e peaclock",
         "calendar": {
             "mode": "month",
@@ -104,7 +110,7 @@
                 "days":     "{}",
                 "weeks":    "<span alpha='40%'>W{}</span>",
                 "weekdays": "<span alpha='55%'>{}</span>",
-                "today":    "<span color='#b4befe'><b>{}</b></span>"
+                "today":    "<span color='#d97757'><b>{}</b></span>"
             }
         }
     },
@@ -114,13 +120,13 @@
         "return-type": "json",
         "interval": 60,
         "escape": false,
-        "on-click": "~/.config/waybar/scripts/gcal toggle"
+        "on-click": "~/.config/waybar/scripts/today-calendar"
     },
 
     // ── right ───────────────────────────────────────────
 
     "custom/tray-toggle": {
-        "format": "󰅁",
+        "format": "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
         "tooltip": false
     },
 
@@ -129,8 +135,16 @@
         "spacing": 10
     },
 
-    "custom/claude": {
-        "exec": "~/.config/waybar/scripts/claude-usage",
+    "custom/claude5h": {
+        "exec": "~/.config/waybar/scripts/claude-usage session",
+        "return-type": "json",
+        "interval": 60,
+        "escape": false,
+        "on-click": "xdg-open https://claude.ai/settings/usage"
+    },
+
+    "custom/claudeweek": {
+        "exec": "~/.config/waybar/scripts/claude-usage week",
         "return-type": "json",
         "interval": 60,
         "escape": false,
@@ -139,22 +153,22 @@
 
     "cpu": {
         "interval": 5,
-        "format": "<span font_family='Material Symbols Rounded' size='120%' rise='-2pt'>\ue322</span>  {usage}%",
-        "states": { "warning": 80, "critical": 90 }
+        "format": "CPU {usage}%",
+        "states": { "p0": 0, "p5": 5, "p10": 10, "p15": 15, "p20": 20, "p25": 25, "p30": 30, "p35": 35, "p40": 40, "p45": 45, "p50": 50, "p55": 55, "p60": 60, "p65": 65, "p70": 70, "p75": 75, "p80": 80, "p85": 85, "p90": 90, "p95": 95, "p100": 100 }
     },
 
     "memory": {
         "interval": 5,
-        "format": "<span font_family='Material Symbols Rounded' size='120%' rise='-2pt'>\uf7a3</span>  {used:0.1f}G",
-        "tooltip-format": "{used:0.1f}G / {total:0.1f}G",
-        "states": { "warning": 80, "critical": 90 }
+        "format": "{used:0.1f} GB",
+        "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GB  ·  {percentage}% used",
+        "states": { "p0": 0, "p5": 5, "p10": 10, "p15": 15, "p20": 20, "p25": 25, "p30": 30, "p35": 35, "p40": 40, "p45": 45, "p50": 50, "p55": 55, "p60": 60, "p65": 65, "p70": 70, "p75": 75, "p80": 80, "p85": 85, "p90": 90, "p95": 95, "p100": 100 }
     },
 
     "idle_inhibitor": {
         "format": "{icon}",
         "format-icons": {
-            "activated":   "󰅶",
-            "deactivated": "󰾪"
+            "activated":   "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
+            "deactivated": "<span font_family='lucide' size='118%' rise='-1.8pt'></span>"
         },
         "tooltip-format-activated":   "Staying awake: no lock or suspend",
         "tooltip-format-deactivated": "Auto-lock after 5 min"
@@ -163,7 +177,7 @@
     "pulseaudio": {
         "format":           "{icon}",
         "format-bluetooth": "{icon}",
-        "format-muted":     "󰝟",
+        "format-muted":     "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
         "tooltip-format":   "{desc}  ·  {volume}%",
         "scroll-step": 2,
         "on-click":         "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
@@ -171,9 +185,9 @@
         "on-scroll-up":     "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%+",
         "on-scroll-down":   "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-",
         "format-icons": {
-            "headphone": "󰋋",
-            "headset":   "󰋎",
-            "default":   ["󰕿", "󰖀", "󰕾"]
+            "headphone": "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
+            "headset":   "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
+            "default":   ["<span font_family='lucide' size='118%' rise='-1.8pt'></span>", "<span font_family='lucide' size='118%' rise='-1.8pt'></span>", "<span font_family='lucide' size='118%' rise='-1.8pt'></span>"]
         }
     },
 
@@ -186,12 +200,12 @@
     "network": {
         "interval": 10,
         "format-wifi":         "{icon}",
-        "format-ethernet":     "󰈀",
-        "format-disconnected": "󰤮",
-        "format-disabled":     "󰤭",
-        "format-icons":        ["󰤟", "󰤢", "󰤥", "󰤨"],
-        "tooltip-format-wifi":     "{essid}  ·  {signalStrength}%\n󰁝 {bandwidthUpBytes}   󰁅 {bandwidthDownBytes}",
-        "tooltip-format-ethernet": "{ifname}  ·  {ipaddr}\n󰁝 {bandwidthUpBytes}   󰁅 {bandwidthDownBytes}",
+        "format-ethernet":     "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
+        "format-disconnected": "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
+        "format-disabled":     "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
+        "format-icons":        ["<span font_family='lucide' size='118%' rise='-1.8pt'></span>", "<span font_family='lucide' size='118%' rise='-1.8pt'></span>", "<span font_family='lucide' size='118%' rise='-1.8pt'></span>", "<span font_family='lucide' size='118%' rise='-1.8pt'></span>"],
+        "tooltip-format-wifi":     "{essid}  ·  {signalStrength}%\n↑ {bandwidthUpBytes}   ↓ {bandwidthDownBytes}",
+        "tooltip-format-ethernet": "{ifname}  ·  {ipaddr}\n↑ {bandwidthUpBytes}   ↓ {bandwidthDownBytes}",
         "tooltip-format-disconnected": "Disconnected",
         "on-click": "kitty gazelle",
         "menu": "on-click-right",
@@ -211,11 +225,10 @@
     },
 
     "bluetooth": {
-        "format":           "󰂲",
-        "format-on":        "󰂯",
-        "format-connected": "󰂱  {device_alias}",
-        "format-connected-battery": "󰂱  {device_alias}  <span alpha='55%'>{device_battery_percentage}%</span>",
-        "max-length": 28,
+        "format":           "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
+        "format-on":        "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
+        "format-connected": "<span font_family='lucide' size='118%' rise='-1.8pt'></span>",
+        "format-connected-battery": "<span font_family='lucide' size='118%' rise='-1.8pt'></span> {device_battery_percentage}%",
         "tooltip-format":           "Bluetooth off",
         "tooltip-format-on":        "Bluetooth on",
         "tooltip-format-connected": "{device_enumerate}",
@@ -234,11 +247,11 @@
     "battery": {
         "interval": 30,
         "full-at": 100,
-        "format":          "{icon}  {capacity}%",
-        "format-charging": "󰂄  {capacity}%",
-        "format-plugged":  "󰚥  {capacity}%",
-        "format-full":     "󰁹  Full",
-        "format-icons":    ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+        "format":          "<span font_family='lucide' size='125%' rise='-1.8pt'>{icon}</span> {capacity}%",
+        "format-charging": "<span font_family='lucide' size='118%' rise='-1.8pt'></span> {capacity}%",
+        "format-plugged":  "<span font_family='lucide' size='118%' rise='-1.8pt'></span> {capacity}%",
+        "format-full":     "<span font_family='lucide' size='118%' rise='-1.8pt'></span> Full",
+        "format-icons":    ["", "", "", ""],
         "tooltip-format":  "{timeTo}  ·  {power:.1f}W",
         "states": { "warning": 30, "critical": 15 }
     }

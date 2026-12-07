@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """Claude plan usage for waybar: the 5-hour session and the weekly limit.
 
-    claude-usage          JSON for the custom/claude module
+    claude-usage session  JSON for custom/claude5h
+    claude-usage week     JSON for custom/claudeweek
 
 Reads the OAuth token Claude Code keeps in ~/.claude/.credentials.json and asks the same
 endpoint `/usage` does. The token is only ever sent to api.anthropic.com. Claude Code
@@ -12,8 +13,10 @@ through it keeps the limit from ever lifting.
 """
 
 import datetime as dt
+import fcntl
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -26,8 +29,9 @@ TTL = 300
 
 # Claude Code's own spark, in Claude orange
 CLAUDE = "#d97757"
-LOGO = f"<span color='{CLAUDE}' size='115%'>✻</span>"
-FAINT, YELLOW, RED = "#5a5a6a", "#f9e2af", "#f38ba8"
+YELLOW, RED, TRACK = "#e0b056", "#ef6b63", "#3a3a3e"
+SPARK = f"<span color='{CLAUDE}' size='115%'>✻</span>"
+WIDTH = 32  # tooltip columns
 
 
 def fetch():
@@ -87,40 +91,47 @@ def resets(iso):
     return f"Resets {when} · in {left}"
 
 
-def bar(pct, width=32):
-    """Eighth-block bar like Claude Code's /usage, coloured by how close the limit is."""
-    eighths = round(min(max(pct, 0), 100) / 100 * width * 8)
-    full, part = divmod(eighths, 8)
-    fill = "█" * full + (" ▏▎▍▌▋▊▉"[part] if part else "")
+def bar(pct):
+    """Flat bar out of coloured spaces: a waybar tooltip is a single text label."""
+    cells = 38  # 'small' spaces are narrower, 38 of them span WIDTH text columns
+    full = round(min(max(pct, 0), 100) / 100 * cells)
     color = RED if pct >= 90 else YELLOW if pct >= 75 else CLAUDE
-    track = "░" * (width - len(fill))
-    return f"<span color='{color}'>{fill}</span><span color='{FAINT}'>{track}</span>"
+    return (f"<span size='small' background='{color}'>{' ' * full}</span>"
+            f"<span size='small' background='{TRACK}'>{' ' * (cells - full)}</span>")
+
+
+def card(rows, err):
+    blocks = []
+    for name, w in rows:
+        used = f"{w['utilization']:.0f}% used"
+        blocks.append(f"<b>{name}</b>{used:>{WIDTH - len(name)}}\n{bar(w['utilization'])}\n"
+                      f"<span alpha='55%'>{resets(w.get('resets_at'))}</span>")
+    tip = "\n\n".join(blocks)
+    if err:
+        tip += f"\n\n<span alpha='45%'>stale: {err}</span>"
+    return tip
 
 
 def main():
+    week = sys.argv[1:2] == ["week"]
+    label = "week" if week else f"{SPARK}  5h"
     try:
-        data, err = usage()
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
+        with open(CACHE.with_suffix(".lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)  # two modules, one request
+            data, err = usage()
     except Exception as e:
-        return print(json.dumps({"text": f"{LOGO}  ?", "class": "error", "tooltip": f"claude: {e}"}))
+        return print(json.dumps({"text": f"{label} ?", "class": "error", "tooltip": f"claude: {e}"}))
 
-    rows = [("Current session", data.get("five_hour")), ("Current week (all models)", data.get("seven_day")),
-            ("Current week (Opus)", data.get("seven_day_opus"))]
+    rows = [("Current session", data.get("five_hour")), ("This week, all models", data.get("seven_day")),
+            ("This week, Opus", data.get("seven_day_opus"))]
     rows = [(name, w) for name, w in rows if w]
-    sess = (data.get("five_hour") or {}).get("utilization") or 0
-    week = (data.get("seven_day") or {}).get("utilization") or 0
-
-    worst = max(sess, week)
-    cls = "critical" if worst >= 90 else "warning" if worst >= 75 else ""
-    text = f"{LOGO}  {sess:.0f}%  <span alpha='55%'>{week:.0f}%</span>"
-    tip = "\n\n".join(
-        f"<b>{name}</b>\n"
-        f"<tt>{bar(w['utilization'])}  {w['utilization']:.0f}% used</tt>\n"
-        f"<span alpha='55%'>{resets(w.get('resets_at'))}</span>"
-        for name, w in rows
-    )
-    if err:
-        tip += f"\n<span color='{FAINT}'>stale: {err}</span>"
-    print(json.dumps({"text": text, "class": cls, "tooltip": tip}))
+    pct = (data.get("seven_day" if week else "five_hour") or {}).get("utilization") or 0
+    cls = "critical" if pct >= 90 else "warning" if pct >= 75 else "ok"
+    step = f"p{min(50, round(pct / 2)) * 2}"  # gauge image, see style.css
+    # the wide space is where style.css paints the gauge
+    text = f"{label}<span letter_spacing='86528'> </span>{pct:.0f}% used"
+    print(json.dumps({"text": text, "class": [step, cls], "tooltip": card(rows, err)}))
 
 
 if __name__ == "__main__":

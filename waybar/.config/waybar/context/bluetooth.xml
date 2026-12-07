@@ -4,13 +4,13 @@
 
     <child>
       <object class="GtkMenuItem" id="action-1">
-        <property name="label">󰂯 Enable</property>
+        <property name="label">Enable</property>
       </object>
     </child>
 
     <child>
       <object class="GtkMenuItem" id="action-2">
-        <property name="label">󰂲 Disable</property>
+        <property name="label">Disable</property>
       </object>
     </child>
 
@@ -18,7 +18,7 @@
 
     <child>
       <object class="GtkMenuItem" id="action-3">
-        <property name="label"> Manage devices</property>
+        <property name="label">Manage devices</property>
       </object>
     </child>
 

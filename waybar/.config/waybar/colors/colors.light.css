@@ -1,17 +1,15 @@
-/* Graphite — light */
+/* Perch greys — light */
 
-@define-color bar-bg        rgba(244, 244, 248, 0.92);
-@define-color bar-border    rgba(0, 0, 0, 0.07);
-@define-color surface       rgba(0, 0, 0, 0.05);
-@define-color surface-hover rgba(0, 0, 0, 0.09);
-@define-color divider       rgba(0, 0, 0, 0.08);
-
-@define-color fg            #24242e;
-@define-color fg-muted      #5c5c6e;
-@define-color fg-faint      #9a9aaa;
-@define-color fg-ghost      #c8c8d2;
-
-@define-color accent        #5a64d6;
-@define-color green         #40a02b;
-@define-color yellow        #c78a0a;
-@define-color red           #d20f39;
+@define-color chrome     #fafafa;
+@define-color float      #ffffff;
+@define-color raised     #f0f0f2;
+@define-color raised-2   #ffffff;
+@define-color hover      rgba(0,0,0,0.05);
+@define-color line       rgba(0,0,0,0.09);
+@define-color fg         #171717;
+@define-color fg-2       #525252;
+@define-color fg-3       #9a9aa0;
+@define-color work       #3b6fc4;
+@define-color ok         #2f8a57;
+@define-color need       #a8740f;
+@define-color bad        #c9362e;

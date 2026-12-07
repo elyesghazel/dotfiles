@@ -87,20 +87,24 @@ Key Lua API used:
 
 ## Waybar
 
-Config is in `waybar/.config/waybar/`. The bar uses three floating pill groups:
-- **Left** (`group/left`): launcher + workspaces + mpris
+Config is in `waybar/.config/waybar/`. A flat full-width bar in the Perch UI style (Inter, Lucide icons,
+neutral greys, colour only for state):
+- **Left**: host chip (logo + workspace profile) + workspaces as a segmented control + mpris + taskbar + next event
 - **Center**: clock
-- **Right** (`group/right`): tray drawer (hover the chevron) + cpu + memory + pulseaudio + network + bluetooth + battery
+- **Right**: tray drawer (hover the chevron) + Claude usage (5h and week) + cpu + memory + controls
 
-Colors come from `colors/colors.css` (symlinked to `colors.dark.css` or `colors.light.css`);
-`style.css` uses only those tokens, so both palettes must define the same names. The cpu and
-memory icons are Google Material Symbols codepoints (`ttf-material-symbols-variable`) set via a
-pango `font_family` span; without that font they fall back to unrelated Nerd Font glyphs.
-`reload_style_on_change` is on, so CSS edits apply live; config edits still need
-`pkill waybar; waybar &`.
+`config-profiles` (what Hyprland starts) includes `config` and overrides `group/host` and `group/spaces`.
+Fonts ship in the package (`waybar/.local/share/fonts/waybar`), so after pulling on another machine run
+`stow -R waybar && fc-cache -f` and restart Waybar, otherwise the icons show as wrong glyphs.
+The Claude gauges and cpu/memory rings are SVGs in `gauges/`, picked by a `pNN` class in `style.css`;
+the usage gauge sits in a fixed-width gap that `scripts/claude-usage` leaves in its text.
+Colors come from `colors/colors.css` (symlinked to `colors.dark.css` or `colors.light.css`); both
+palettes must define the same names. `reload_style_on_change` is on, so CSS edits apply live; config
+edits still need `pkill waybar; waybar &`.
 
 `scripts/gcal` is the Google Calendar agenda: the `custom/gcal` module next to the clock shows
-the next event, and clicking either opens a floating kitty popup; `SUPER+K` opens a large
+the next event; clicking either runs `scripts/today-calendar` (the today app on its calendar page, the kitty
+popup where the app is missing); `SUPER+K` opens a large
 centered two-column overlay (`gcal toggle --big`). The popup also lists open Apple Reminders
 (via `~/.local/bin/icloud`, cached 3 min in `~/.cache/waybar-gcal/reminders.json`): click
 or enter opens the first `obsidian://` / `https://` link in an item, space or a click on

@@ -1,14 +1,16 @@
 @import "colors/colors.css";
 
-/* Graphite — three floating pills, one accent, everything eased. */
+/* Perch-style flat bar: Inter + Lucide, neutral greys, colour only for state.
+   Fonts ship in this stow package (~/.local/share/fonts/waybar). */
 
 * {
-    font-family: 'JetBrainsMono Nerd Font';
+    font-family: 'Inter Variable', 'Inter', 'JetBrainsMono Nerd Font';
     font-size: 12.5px;
-    font-weight: 600;
+    font-weight: 400;
     border: none;
     border-radius: 0;
     min-height: 0;
+    min-width: 0;
     margin: 0;
     padding: 0;
     box-shadow: none;
@@ -16,221 +18,226 @@
 }
 
 #waybar {
-    background: transparent;
+    background: @chrome;
+    border-bottom: 1px solid @line;
     color: @fg;
 }
 
-/* every interactive bit fades instead of snapping */
+.modules-left  { padding-left: 8px; }
+.modules-right { padding-right: 8px; }
+
 #waybar label,
 #waybar button {
-    transition: color 220ms ease, background-color 220ms ease,
-                min-width 320ms cubic-bezier(0.22, 1, 0.36, 1),
-                opacity 220ms ease;
+    transition: color 160ms ease, background-color 160ms ease;
 }
 
-/* ── pills ──────────────────────────────────────────── */
+/* ── host chip: logo + workspace profile ────────────── */
 
-#left,
-#right,
-#center {
-    background: @bar-bg;
-    border: 1px solid @bar-border;
-    border-radius: 12px;
+#host {
+    background: @raised-2;
+    border: 1px solid @line;
+    border-radius: 9px;
+    margin: 6px 8px 6px 0;
 }
-
-#left  { padding: 0 8px 0 4px; }
-#right { padding: 0 6px; }
-
-/* ── launcher ───────────────────────────────────────── */
 
 #custom-start {
-    color: @accent;
+    font-family: 'JetBrainsMono Nerd Font';
     font-size: 15px;
-    padding: 0 12px 0 10px;
+    padding: 0 10px 0 9px;
 }
 
-#custom-start:hover {
-    color: @fg;
+#custom-profile {
+    font-weight: 600;
+    padding: 0 11px 0 0;
 }
 
-/* ── workspaces: quiet numbers, active one becomes a pill ── */
+#custom-start:hover,
+#custom-profile:hover { color: @fg-2; }
 
-#workspaces {
-    margin: 0 2px;
+/* ── workspaces: segmented control ──────────────────── */
+
+#spaces {
+    background: @raised;
+    border-radius: 9px;
+    margin: 5px 6px 5px 0;
+    padding: 3px 2px;
 }
 
+#spaces .ws,
 #workspaces button {
-    min-width: 20px;
-    margin: 6px 1px;
-    padding: 0 2px;
+    min-width: 30px;
+    margin: 0 1px;
     border-radius: 7px;
-    color: @fg-ghost;
-    font-size: 12px;
+    color: @fg-3;
+    font-weight: 500;
 }
 
-#workspaces button:not(.empty) {
-    color: @fg-muted;
-}
+#spaces .ws.occupied,
+#workspaces button:not(.empty)  { color: @fg-2; }
+#spaces .ws:hover,
+#workspaces button:hover        { color: @fg; background: @hover; }
 
+#spaces .ws.active,
 #workspaces button.active {
-    min-width: 30px;
-    color: @accent;
-    font-weight: 800;
-    background: alpha(@accent, 0.14);
-}
-
-#workspaces button.urgent {
-    color: @red;
-    background: alpha(@red, 0.14);
-}
-
-#workspaces button:hover {
     color: @fg;
-    background: @surface-hover;
+    background: @raised-2;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px @line;
 }
 
-#workspaces button.active:hover {
-    color: @accent;
-    background: alpha(@accent, 0.20);
-}
+#spaces .ws.urgent,
+#workspaces button.urgent       { color: @bad; }
 
-/* workspace profiles (config-profiles): same look, plus the profile name */
+#workspaces button label        { font-weight: 500; }
 
-#workspaces .ws {
-    min-width: 20px;
-    margin: 6px 1px;
-    padding: 0 2px;
-    border-radius: 7px;
-    color: @fg-ghost;
-    font-size: 12px;
-}
+/* ── media + taskbar ────────────────────────────────── */
 
-#workspaces .ws.occupied { color: @fg-muted; }
-
-#workspaces .ws.active {
-    min-width: 30px;
-    color: @accent;
-    font-weight: 800;
-    background: alpha(@accent, 0.14);
-}
-
-#workspaces .ws.urgent {
-    color: @red;
-    background: alpha(@red, 0.14);
-}
-
-#workspaces .ws:hover { color: @fg; background: @surface-hover; }
-#workspaces .ws.active:hover { color: @accent; background: alpha(@accent, 0.20); }
-
-#workspaces .profile {
-    margin: 6px 6px 6px 0;
+#mpris {
+    color: @fg-2;
+    margin: 6px 4px 6px 0;
     padding: 0 8px;
     border-radius: 7px;
-    color: @fg-muted;
-    background: @surface-hover;
-    font-size: 11px;
 }
 
-#workspaces .profile.schule { color: @accent; }
-#workspaces .profile:hover { color: @fg; }
-
-/* ── taskbar ────────────────────────────────────────── */
-
-#taskbar {
-    margin-left: 4px;
-    padding-left: 8px;
-    border-left: 1px solid @divider;
-}
-
-#taskbar.empty {
-    border: none;
-    padding: 0;
-    margin: 0;
-}
+#mpris:hover  { color: @fg; background: @hover; }
 
 #taskbar button {
     padding: 0 5px;
-    margin: 5px 1px;
+    margin: 6px 1px;
     border-radius: 7px;
-    opacity: 0.6;
+    opacity: 0.55;
 }
 
-#taskbar button:hover {
-    background: @surface-hover;
-    opacity: 1;
-}
+#taskbar button:hover,
+#taskbar button.active    { background: @hover; opacity: 1; }
+#taskbar button.minimized { opacity: 0.3; }
 
-#taskbar button.active {
-    background: @surface;
-    opacity: 1;
-}
-
-#taskbar button.minimized {
-    opacity: 0.3;
-}
-
-/* ── media ──────────────────────────────────────────── */
-
-#mpris {
-    color: @fg-muted;
-    font-weight: 500;
-    margin-left: 6px;
-    padding-left: 12px;
-    border-left: 1px solid @divider;
-}
-
-#mpris:hover   { color: @fg; }
-#mpris.paused  { color: @fg-faint; }
-
-/* ── clock + next event ─────────────────────────────── */
+/* ── centre ─────────────────────────────────────────── */
 
 #clock {
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    padding: 0 18px;
+    font-size: 13px;
+    padding: 0 12px;
 }
 
-#custom-gcal {
-    color: @fg-muted;
-    font-weight: 500;
-    padding: 0 16px 0 14px;
-    border-left: 1px solid @divider;
-}
+/* ── right ──────────────────────────────────────────── */
 
-#custom-gcal:hover { color: @fg; }
-#custom-gcal.soon  { color: @yellow; }
-#custom-gcal.now   { color: @accent; }
-
-/* ── right: tray drawer ─────────────────────────────── */
-
-#custom-tray-toggle {
-    color: @fg-faint;
-    font-size: 14px;
-    padding: 0 8px 0 6px;
-}
-
-#custom-tray-toggle:hover {
-    color: @fg;
-}
-
+#custom-tray-toggle,
 #tray {
-    padding: 0 6px 0 4px;
+    color: @fg-2;
+    padding: 0 8px;
 }
+
+#custom-tray-toggle:hover { color: @fg; }
 
 #tray > .needs-attention {
-    background: alpha(@red, 0.25);
+    background: alpha(@bad, 0.25);
     border-radius: 6px;
 }
 
-/* ── right: volume slider drawer ─────────────────────── */
-
-#pulseaudio-slider {
-    padding: 0 4px 0 8px;
+#custom-gcal {
+    margin: 11px 0 11px 6px;
+    padding: 0 6px 0 14px;
+    border-left: 1px solid @line;
 }
 
+#custom-gcal:hover { color: @fg-2; }
+
+#usage {
+    background: @raised;
+    border-radius: 99px;
+    margin: 5px 6px 5px 0;
+    padding: 0 12px 0 11px;
+}
+
+/* the gauge is a background image in the gap the script leaves before the number */
+#custom-claude5h,
+#custom-claudeweek {
+    background-repeat: no-repeat;
+    background-size: 72px 7px;
+}
+
+#custom-claude5h   { background-position: 42px center; }
+
+#custom-claudeweek {
+    background-position: 50px center;
+    margin: 6px 0 6px 11px;
+    padding: 0 0 0 11px;
+    border-left: 1px solid @line;
+}
+
+#custom-claude5h:hover,
+#custom-claudeweek:hover    { color: @fg-2; }
+#custom-claude5h.warning,
+#custom-claudeweek.warning  { color: @need; }
+#custom-claude5h.critical,
+#custom-claudeweek.critical { color: @bad; }
+#custom-claude5h.error,
+#custom-claudeweek.error    { color: @fg-3; }
+
+#cpu,
+#memory {
+    color: @fg-2;
+    padding: 0 7px 0 21px;
+    background-repeat: no-repeat;
+    background-position: 2px center;
+    background-size: 14px 14px;
+}
+
+#memory { margin-right: 4px; }
+
+#system {
+    margin: 0;
+    padding: 0 0 0 4px;
+}
+
+#idle_inhibitor,
+#pulseaudio,
+#network,
+#bluetooth,
+#custom-mouse,
+#battery {
+    padding: 0 7px;
+    margin: 7px 1px;
+    border-radius: 7px;
+}
+
+#idle_inhibitor:hover,
+#pulseaudio:hover,
+#network:hover,
+#bluetooth:hover,
+#custom-mouse:hover,
+#battery:hover { background-color: @hover; }
+
+#idle_inhibitor.deactivated { color: @fg-3; }
+#idle_inhibitor.activated   { color: @need; }
+#pulseaudio.muted,
+#bluetooth.off,
+#bluetooth.disabled,
+#network.disabled           { color: @fg-3; }
+#network.disconnected       { color: @bad; }
+
+#custom-mouse.charging      { color: @ok; }
+#custom-mouse.warning       { color: @need; }
+#custom-mouse.critical      { color: @bad; }
+
+#battery.charging,
+#battery.plugged,
+#battery.full                    { color: @ok; }
+#battery.warning:not(.charging)  { color: @need; }
+#battery.critical:not(.charging) {
+    color: @bad;
+    animation: pulse 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+    to { color: @fg-3; }
+}
+
+/* ── volume slider drawer ───────────────────────────── */
+
+#pulseaudio-slider { padding: 0 6px 0 8px; }
+
 #pulseaudio-slider slider {
-    min-height: 0;
-    min-width: 0;
     opacity: 0;
     background: none;
     border: none;
@@ -241,135 +248,138 @@
     min-width: 90px;
     min-height: 6px;
     border-radius: 3px;
-    background: @surface-hover;
+    background: @raised-2;
 }
 
 #pulseaudio-slider highlight {
     min-height: 6px;
     border-radius: 3px;
-    background: @accent;
-}
-
-/* ── right: claude usage (session · week) ───────────── */
-
-#custom-claude {
-    color: @fg-muted;
-    font-weight: 500;
-    padding: 0 10px 0 12px;
-    margin-left: 2px;
-    border-left: 1px solid @divider;
-}
-
-#custom-claude:hover    { color: @fg; }
-#custom-claude.warning  { color: @yellow; }
-#custom-claude.critical { color: @red; }
-#custom-claude.error    { color: @fg-faint; }
-
-/* ── right: stats ───────────────────────────────────── */
-
-#cpu,
-#memory {
-    color: @fg-muted;
-    font-weight: 500;
-    padding: 0 8px;
-}
-
-#cpu    { margin-left: 2px; padding-left: 12px; border-left: 1px solid @divider; }
-#memory { margin-right: 4px; padding-right: 12px; border-right: 1px solid @divider; }
-
-#cpu.warning,    #memory.warning    { color: @yellow; }
-#cpu.critical,   #memory.critical   { color: @red; }
-
-/* ── right: controls ────────────────────────────────── */
-
-#idle_inhibitor,
-#pulseaudio,
-#network,
-#bluetooth,
-#custom-mouse,
-#battery {
-    color: @fg;
-    font-size: 15px;
-    padding: 0 9px;
-    margin: 5px 0;
-    border-radius: 8px;
-}
-
-#idle_inhibitor:hover,
-#pulseaudio:hover,
-#network:hover,
-#bluetooth:hover,
-#custom-mouse:hover,
-#battery:hover {
-    background: @surface-hover;
-}
-
-#pulseaudio.muted,
-#bluetooth.off,
-#bluetooth.disabled,
-#network.disabled {
-    color: @fg-faint;
-}
-
-#idle_inhibitor.deactivated { color: @fg-faint; }
-#idle_inhibitor.activated   { color: @yellow; }
-
-#bluetooth.connected   { color: @accent; font-size: 12.5px; }
-#network.disconnected  { color: @red; }
-
-#battery {
-    font-size: 12.5px;
-    margin-right: 2px;
-}
-
-#custom-mouse          { font-size: 12.5px; }
-#custom-mouse.charging { color: @green; }
-#custom-mouse.warning  { color: @yellow; }
-#custom-mouse.critical { color: @red; animation: pulse 1.6s ease-in-out infinite alternate; }
-
-#battery.charging,
-#battery.plugged,
-#battery.full          { color: @green; }
-
-#battery.warning:not(.charging)  { color: @yellow; }
-
-#battery.critical:not(.charging) {
-    color: @red;
-    animation: pulse 1.6s ease-in-out infinite alternate;
-}
-
-@keyframes pulse {
-    to { color: @fg-faint; }
+    background: @fg;
 }
 
 /* ── tooltips & menus ───────────────────────────────── */
 
 tooltip {
-    background: @bar-bg;
-    border: 1px solid @bar-border;
-    border-radius: 10px;
+    background: @float;
+    border: 1px solid @line;
+    border-radius: 11px;
 }
 
+/* mono, so the agenda and usage columns line up */
 tooltip label {
+    font-family: 'JetBrains Mono', 'JetBrainsMono Nerd Font';
+    font-size: 12px;
     color: @fg;
-    font-weight: 500;
-    padding: 6px 10px;
+    padding: 8px 10px;
 }
 
 menu {
-    background: @bar-bg;
-    border: 1px solid @bar-border;
+    background: @float;
+    border: 1px solid @line;
     border-radius: 10px;
-    padding: 4px;
+    padding: 5px;
     color: @fg;
 }
 
 menu menuitem {
-    padding: 6px 10px;
-    border-radius: 6px;
-    transition: background-color 160ms ease;
+    padding: 6px 12px;
+    border-radius: 7px;
 }
 
-menu menuitem:hover {
-    background: @surface-hover;
-}
+menu menuitem:hover { background: @hover; }
+
+/* ── gauges ─────────────────────────────────────────── */
+
+#custom-claude5h.p0, #custom-claudeweek.p0 { background-image: url("gauges/bar-0.svg"); }
+#custom-claude5h.p2, #custom-claudeweek.p2 { background-image: url("gauges/bar-2.svg"); }
+#custom-claude5h.p4, #custom-claudeweek.p4 { background-image: url("gauges/bar-4.svg"); }
+#custom-claude5h.p6, #custom-claudeweek.p6 { background-image: url("gauges/bar-6.svg"); }
+#custom-claude5h.p8, #custom-claudeweek.p8 { background-image: url("gauges/bar-8.svg"); }
+#custom-claude5h.p10, #custom-claudeweek.p10 { background-image: url("gauges/bar-10.svg"); }
+#custom-claude5h.p12, #custom-claudeweek.p12 { background-image: url("gauges/bar-12.svg"); }
+#custom-claude5h.p14, #custom-claudeweek.p14 { background-image: url("gauges/bar-14.svg"); }
+#custom-claude5h.p16, #custom-claudeweek.p16 { background-image: url("gauges/bar-16.svg"); }
+#custom-claude5h.p18, #custom-claudeweek.p18 { background-image: url("gauges/bar-18.svg"); }
+#custom-claude5h.p20, #custom-claudeweek.p20 { background-image: url("gauges/bar-20.svg"); }
+#custom-claude5h.p22, #custom-claudeweek.p22 { background-image: url("gauges/bar-22.svg"); }
+#custom-claude5h.p24, #custom-claudeweek.p24 { background-image: url("gauges/bar-24.svg"); }
+#custom-claude5h.p26, #custom-claudeweek.p26 { background-image: url("gauges/bar-26.svg"); }
+#custom-claude5h.p28, #custom-claudeweek.p28 { background-image: url("gauges/bar-28.svg"); }
+#custom-claude5h.p30, #custom-claudeweek.p30 { background-image: url("gauges/bar-30.svg"); }
+#custom-claude5h.p32, #custom-claudeweek.p32 { background-image: url("gauges/bar-32.svg"); }
+#custom-claude5h.p34, #custom-claudeweek.p34 { background-image: url("gauges/bar-34.svg"); }
+#custom-claude5h.p36, #custom-claudeweek.p36 { background-image: url("gauges/bar-36.svg"); }
+#custom-claude5h.p38, #custom-claudeweek.p38 { background-image: url("gauges/bar-38.svg"); }
+#custom-claude5h.p40, #custom-claudeweek.p40 { background-image: url("gauges/bar-40.svg"); }
+#custom-claude5h.p42, #custom-claudeweek.p42 { background-image: url("gauges/bar-42.svg"); }
+#custom-claude5h.p44, #custom-claudeweek.p44 { background-image: url("gauges/bar-44.svg"); }
+#custom-claude5h.p46, #custom-claudeweek.p46 { background-image: url("gauges/bar-46.svg"); }
+#custom-claude5h.p48, #custom-claudeweek.p48 { background-image: url("gauges/bar-48.svg"); }
+#custom-claude5h.p50, #custom-claudeweek.p50 { background-image: url("gauges/bar-50.svg"); }
+#custom-claude5h.p52, #custom-claudeweek.p52 { background-image: url("gauges/bar-52.svg"); }
+#custom-claude5h.p54, #custom-claudeweek.p54 { background-image: url("gauges/bar-54.svg"); }
+#custom-claude5h.p56, #custom-claudeweek.p56 { background-image: url("gauges/bar-56.svg"); }
+#custom-claude5h.p58, #custom-claudeweek.p58 { background-image: url("gauges/bar-58.svg"); }
+#custom-claude5h.p60, #custom-claudeweek.p60 { background-image: url("gauges/bar-60.svg"); }
+#custom-claude5h.p62, #custom-claudeweek.p62 { background-image: url("gauges/bar-62.svg"); }
+#custom-claude5h.p64, #custom-claudeweek.p64 { background-image: url("gauges/bar-64.svg"); }
+#custom-claude5h.p66, #custom-claudeweek.p66 { background-image: url("gauges/bar-66.svg"); }
+#custom-claude5h.p68, #custom-claudeweek.p68 { background-image: url("gauges/bar-68.svg"); }
+#custom-claude5h.p70, #custom-claudeweek.p70 { background-image: url("gauges/bar-70.svg"); }
+#custom-claude5h.p72, #custom-claudeweek.p72 { background-image: url("gauges/bar-72.svg"); }
+#custom-claude5h.p74, #custom-claudeweek.p74 { background-image: url("gauges/bar-74.svg"); }
+#custom-claude5h.p76, #custom-claudeweek.p76 { background-image: url("gauges/bar-76.svg"); }
+#custom-claude5h.p78, #custom-claudeweek.p78 { background-image: url("gauges/bar-78.svg"); }
+#custom-claude5h.p80, #custom-claudeweek.p80 { background-image: url("gauges/bar-80.svg"); }
+#custom-claude5h.p82, #custom-claudeweek.p82 { background-image: url("gauges/bar-82.svg"); }
+#custom-claude5h.p84, #custom-claudeweek.p84 { background-image: url("gauges/bar-84.svg"); }
+#custom-claude5h.p86, #custom-claudeweek.p86 { background-image: url("gauges/bar-86.svg"); }
+#custom-claude5h.p88, #custom-claudeweek.p88 { background-image: url("gauges/bar-88.svg"); }
+#custom-claude5h.p90, #custom-claudeweek.p90 { background-image: url("gauges/bar-90.svg"); }
+#custom-claude5h.p92, #custom-claudeweek.p92 { background-image: url("gauges/bar-92.svg"); }
+#custom-claude5h.p94, #custom-claudeweek.p94 { background-image: url("gauges/bar-94.svg"); }
+#custom-claude5h.p96, #custom-claudeweek.p96 { background-image: url("gauges/bar-96.svg"); }
+#custom-claude5h.p98, #custom-claudeweek.p98 { background-image: url("gauges/bar-98.svg"); }
+#custom-claude5h.p100, #custom-claudeweek.p100 { background-image: url("gauges/bar-100.svg"); }
+#cpu.p0 { background-image: url("gauges/cpu-0.svg"); }
+#memory.p0 { background-image: url("gauges/mem-0.svg"); }
+#cpu.p5 { background-image: url("gauges/cpu-5.svg"); }
+#memory.p5 { background-image: url("gauges/mem-5.svg"); }
+#cpu.p10 { background-image: url("gauges/cpu-10.svg"); }
+#memory.p10 { background-image: url("gauges/mem-10.svg"); }
+#cpu.p15 { background-image: url("gauges/cpu-15.svg"); }
+#memory.p15 { background-image: url("gauges/mem-15.svg"); }
+#cpu.p20 { background-image: url("gauges/cpu-20.svg"); }
+#memory.p20 { background-image: url("gauges/mem-20.svg"); }
+#cpu.p25 { background-image: url("gauges/cpu-25.svg"); }
+#memory.p25 { background-image: url("gauges/mem-25.svg"); }
+#cpu.p30 { background-image: url("gauges/cpu-30.svg"); }
+#memory.p30 { background-image: url("gauges/mem-30.svg"); }
+#cpu.p35 { background-image: url("gauges/cpu-35.svg"); }
+#memory.p35 { background-image: url("gauges/mem-35.svg"); }
+#cpu.p40 { background-image: url("gauges/cpu-40.svg"); }
+#memory.p40 { background-image: url("gauges/mem-40.svg"); }
+#cpu.p45 { background-image: url("gauges/cpu-45.svg"); }
+#memory.p45 { background-image: url("gauges/mem-45.svg"); }
+#cpu.p50 { background-image: url("gauges/cpu-50.svg"); }
+#memory.p50 { background-image: url("gauges/mem-50.svg"); }
+#cpu.p55 { background-image: url("gauges/cpu-55.svg"); }
+#memory.p55 { background-image: url("gauges/mem-55.svg"); }
+#cpu.p60 { background-image: url("gauges/cpu-60.svg"); }
+#memory.p60 { background-image: url("gauges/mem-60.svg"); }
+#cpu.p65 { background-image: url("gauges/cpu-65.svg"); }
+#memory.p65 { background-image: url("gauges/mem-65.svg"); }
+#cpu.p70 { background-image: url("gauges/cpu-70.svg"); }
+#memory.p70 { background-image: url("gauges/mem-70.svg"); }
+#cpu.p75 { background-image: url("gauges/cpu-75.svg"); }
+#memory.p75 { background-image: url("gauges/mem-75.svg"); }
+#cpu.p80 { background-image: url("gauges/cpu-80.svg"); }
+#memory.p80 { background-image: url("gauges/mem-80.svg"); }
+#cpu.p85 { background-image: url("gauges/cpu-85.svg"); }
+#memory.p85 { background-image: url("gauges/mem-85.svg"); }
+#cpu.p90 { background-image: url("gauges/cpu-90.svg"); }
+#memory.p90 { background-image: url("gauges/mem-90.svg"); }
+#cpu.p95 { background-image: url("gauges/cpu-95.svg"); }
+#memory.p95 { background-image: url("gauges/mem-95.svg"); }
+#cpu.p100 { background-image: url("gauges/cpu-100.svg"); }
+#memory.p100 { background-image: url("gauges/mem-100.svg"); }

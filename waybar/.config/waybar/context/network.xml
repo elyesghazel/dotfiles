@@ -24,7 +24,7 @@
 
     <child>
       <object class="GtkMenuItem" id="action-4">
-        <property name="label"> Network settings</property>
+        <property name="label">Network settings</property>
       </object>
     </child>
 
