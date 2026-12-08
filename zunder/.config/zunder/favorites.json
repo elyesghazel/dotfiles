@@ -86,5 +86,16 @@
     "action": {
       "run": "zeditor"
     }
+  },
+  {
+    "id": "app:t3code.desktop",
+    "title": "T3 Code Nightly",
+    "subtitle": "Nightly desktop control surface for local coding agents",
+    "hint": "app",
+    "glyph": "",
+    "icon": "t3code-nightly",
+    "action": {
+      "run": "t3code-nightly"
+    }
   }
 ]
