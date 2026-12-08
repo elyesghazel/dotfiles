@@ -1,0 +1,182 @@
+#!/usr/bin/python3
+# Newest verification codes / login links across every mailctl account.
+# `code` lists them newest first, `code github` filters by sender or subject.
+# Enter copies the code, Ctrl+K opens the login link or the whole mail.
+# @zunder.name    Mail Codes
+# @zunder.prefix  code
+# @zunder.glyph
+# @zunder.setting since "How far back to look, e.g. 30m, 2h, 1d (default 2h)"
+# @zunder.setting limit "Max mails scanned per account (default 25)"
+import json
+import re
+import os
+import shutil
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+SINCE = os.environ.get("ZUNDER_SINCE") or "2h"
+LIMIT = int(os.environ.get("ZUNDER_LIMIT") or 25)
+CACHE = Path(tempfile.gettempdir()) / f"zunder-mailcode-{os.getuid()}.json"
+TTL = 30  # seconds; the plugin runs on every keystroke
+
+
+# a mail only counts when it reads like a verification / login mail, not a newsletter or a reply
+STRONG_RE = re.compile(
+    r"(?i)(verification|security|login|log-in|sign-?in|one-time|confirmation|access|auth\w*|"
+    r"bestätigungs|sicherheits|anmelde|einmal|zugangs|codice di|code de)\s*-?\s*(code|pin|link)"
+    r"|\b(otp|passcode|2fa|two-factor|zwei-faktor|magic link)\b"
+    r"|verify (your|it's you|this|my)|confirm (your|it's you|sign)|bestätige|melde dich .{0,20}an|sign in to|log in to")
+WEAK_RE = re.compile(r"(?i)\b(your|ihr|dein|votre)\s+code\b|\bcode\s*(is|ist|est|:)")
+PROMO_RE = re.compile(r"(?i)(discount|promo|coupon|rabatt|gutschein|voucher|referral|invite|invitation|einladungs|gift|affiliate)\w*\s*-?\s*code")
+REPLY_RE = re.compile(r"(?i)^\s*(re|aw|fw|fwd|wg|sv)\s*:")
+SUBJECT_CODE_RE = re.compile(r"\b(\d{3}[ -]?\d{3}|\d{4,8})\b")
+
+
+def is_verification(subject, text):
+    if REPLY_RE.match(subject or ""):
+        return False
+    head = f"{subject}\n{text[:1500]}"
+    if STRONG_RE.search(head):
+        return True
+    return bool(WEAK_RE.search(head)) and not PROMO_RE.search(head)
+
+
+def pick_code(mc, subject, text):
+    """a number in a verification-looking subject beats anything in the body (X, Ubisoft…)"""
+    if STRONG_RE.search(subject or "") or WEAK_RE.search(subject or ""):
+        for mt in SUBJECT_CODE_RE.finditer(subject):
+            if mc._ok(mt[1]):
+                return re.sub(r"[ -]", "", mt[1])
+    return mc.find_code(subject, text)
+
+
+def emit(title, subtitle="", hint="", **kw):
+    print(json.dumps({"title": title, "subtitle": subtitle, "hint": hint, **kw}), flush=True)
+
+
+def load_mailctl():
+    path = shutil.which("mailctl") or str(Path.home() / "dotfiles/mail/.local/bin/mailctl")
+    if not Path(path).exists():
+        emit("mailctl not found", "stow mail from ~/dotfiles, or put mailctl on PATH", glyph="")
+        sys.exit()
+    mod = SourceFileLoader("mailctl", path).load_module()
+    import email.header  # noqa: F401  (mailctl imports it under __main__ only)
+    return mod
+
+
+def scan_account(mc, cfg, name):
+    """[{code, link, from, subject, ts, account, loc}] for one account, newest first"""
+    try:
+        acc = mc.account(cfg, name)
+        m = mc.imap(acc)
+    except SystemExit as e:
+        return [{"error": f"{name}: {e}"}]
+    except Exception as e:
+        return [{"error": f"{name}: {e.__class__.__name__}: {e}"}]
+    out = []
+    try:
+        since_dt = mc.parse_since(SINCE)
+        crit = ["SINCE", since_dt.strftime("%d-%b-%Y")]
+        rows = []
+        for f in mc.all_mail_folders(m):
+            rows += mc.fetch_headers(m, f, crit, LIMIT, since_dt)
+        rows.sort(key=lambda r: r["date"], reverse=True)
+        for r in rows[:LIMIT]:
+            try:
+                msg = mc.get_message(m, r["folder"], r["uid"])
+            except SystemExit:
+                continue
+            text = mc.body_text(msg, both=True)
+            if not is_verification(r["subject"], text):
+                continue
+            code = pick_code(mc, r["subject"], text)
+            link = mc.find_link(text)
+            if code or link:
+                out.append({"code": code, "link": link, "from": r["from"], "subject": r["subject"],
+                            "ts": r["date"].timestamp(), "account": name,
+                            "loc": f"{r['folder']}:{r['uid']}"})
+    except Exception as e:
+        out.append({"error": f"{name}: {e.__class__.__name__}: {e}"})
+    finally:
+        try:
+            m.logout()
+        except Exception:
+            pass
+    return out
+
+
+def fetch():
+    try:
+        c = json.loads(CACHE.read_text())
+        if time.time() - c["at"] < TTL and c["since"] == SINCE:
+            return c["items"]
+    except Exception:
+        pass
+    mc = load_mailctl()
+    try:
+        cfg = mc.load_config()
+    except SystemExit as e:
+        emit("mailctl has no accounts", str(e), glyph="")
+        sys.exit()
+    names = [n.strip() for n in cfg["ACCOUNTS"].split(",") if n.strip()]
+    with ThreadPoolExecutor(len(names)) as ex:
+        items = [i for res in ex.map(lambda n: scan_account(mc, cfg, n), names) for i in res]
+    items.sort(key=lambda i: i.get("ts", 0), reverse=True)
+    seen, uniq = set(), []
+    for i in items:
+        key = (i.get("code"), i.get("link"), i.get("subject"), int(i.get("ts", 0)) // 60) if "error" not in i else id(i)
+        if key not in seen:
+            seen.add(key)
+            uniq.append(i)
+    items = uniq
+    tmp = CACHE.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"at": time.time(), "since": SINCE, "items": items}))
+    tmp.replace(CACHE)
+    return items
+
+
+def ago(ts):
+    s = int(time.time() - ts)
+    if s < 60:
+        return "now"
+    if s < 3600:
+        return f"{s // 60}m ago"
+    return time.strftime("%H:%M", time.localtime(ts))
+
+
+query = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
+if query in ("!", "refresh"):
+    CACHE.unlink(missing_ok=True)
+    query = ""
+
+items = fetch()
+shown = 0
+for i in items:
+    if "error" in i:
+        emit(i["error"], "account skipped", glyph="")
+        continue
+    if query and query not in f"{i['from']} {i['subject']} {i['account']}".lower():
+        continue
+    read_cmd = f"mailctl read -a {i['account']} '{i['loc']}' | less"
+    actions = []
+    if i["link"]:
+        actions += [{"title": "Open login link", "glyph": "", "open": i["link"]},
+                    {"title": "Copy login link", "copy": i["link"]}]
+    actions.append({"title": "Read the mail", "glyph": "", "term": read_cmd})
+    emit(i["code"] or "Login link",
+         f"{i['from'].split('<')[0].strip() or i['from']} · {i['subject']}",
+         f"{ago(i['ts'])} · {i['account']}",
+         glyph="" if i["code"] else "",
+         action={"copy": i["code"]} if i["code"] else {"open": i["link"]},
+         actions=actions)
+    shown += 1
+
+if not shown:
+    emit("no codes" + (f" matching '{query}'" if query else ""),
+         f"nothing in the last {SINCE} · type `code !` to refresh", glyph="")
