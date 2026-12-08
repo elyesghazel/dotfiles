@@ -19,3 +19,5 @@ require("conf.host")
 pcall(require, "zunder-setup")
 pcall(require, "hyprwidgets-setup")
 pcall(require, "halo-setup")
+
+hl.bind("CTRL + SHIFT + 2", hl.dsp.global("com.t3tools.T3Code:capture-window"))
