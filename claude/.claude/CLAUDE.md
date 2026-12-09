@@ -189,7 +189,17 @@ without asking whenever a sub-task pays off, and always pass `model` (an omitted
   well-specified coding with tests and read-only chores on long input, when nobody is waiting on the result.
   Run it in the background and review everything it returns. Never for SlidePlate, mail, money, infra,
   security or design.
-- **Cross-vendor review:** before calling a change to infra (`/opt/docker`, Traefik, firewall, ssh,
-  backups, auth, secrets) done, get a Codex review of the diff via `delegate_task`
-  (provider `codex`, model `gpt-6.2-sol`, effort high, read-only, no secrets in the brief). Fix what holds up.
+- **Codex** (`delegate_task`, provider `codex`): second vendor, uses the ChatGPT plan's own limit. Same
+  tiers as above, never the priciest by default:
+  `gpt-6-luna` medium = mechanical/read-only sweeps (like Haiku); `gpt-6.2-sol` low/medium = normal coding
+  and reviews (like Sonnet, the default); `gpt-6.2-astra` high = only the hard core, a security audit or a
+  nasty bug (like Opus). Effort `low`/`medium` unless the stakes need `high`; never `max`/`ultra`.
+  Cross-vendor review: before calling a change to infra (`/opt/docker`, Traefik, firewall, ssh, backups,
+  auth, secrets) done, get a Codex review of the diff (`gpt-6.2-sol`, effort high, read-only, no secrets
+  in the brief). Fix what holds up.
+- **Codex HARD CAP:** stop using Codex once its weekly usage has **30% or less left** and continue on
+  Claude (native Agent subagents by tier). Check with `codex-weekly --min-left 30` (exit 3 = capped, 2 =
+  lookup failed, which also counts as capped). A PreToolUse hook (`~/ai/bin/codex-cap-hook`) denies
+  `delegate_task`/`t3_thread_launch`/`create_threads`/`t3_thread_configure` onto Codex, and
+  `claude-failover` skips Codex, when capped. If denied, don't retry on Codex; tell me in one line.
 - Headless cron runs pick their model per task in `~/agents/headless-tasks/run.sh`, using the same tiers.
