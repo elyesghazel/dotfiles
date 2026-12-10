@@ -15,6 +15,8 @@ update a vendored skill, re-fetch the path below and diff it in.
 | `mmmmealplan` | [philippdubach/mmmmealplan](https://github.com/philippdubach/mmmmealplan) | repo root (minus `install.sh`) | 2026-10-14 |
 | `unslop` | [heydamir/unslop](https://github.com/heydamir/unslop) | `skills/unslop/` (minus `agents/openai.yaml`) | 2026-11-23 |
 | `last30days` | [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill) | `skills/last30days/` (hardened, gitignored, see below) | 2026-12-01 |
+| `remotion-video`, `motion-art-direction`, `animation-principles`, `explainer-video`, `repo-launch-video`, `chart-animation`, `animated-infographic`, `javascript-animation` | [iart-ai/motion-skills](https://github.com/iart-ai/motion-skills) (MIT) | `skills/<name>/` (dropped `talking-head-b-roll`, `lower-thirds`) | 2026-12-09 |
+| `threejs-animation`, `threejs-asset-pipeline`, `threejs-fundamentals`, `threejs-geometry`, `threejs-interaction`, `threejs-lighting`, `threejs-loaders`, `threejs-materials`, `threejs-performance`, `threejs-postprocessing`, `threejs-react-three-fiber`, `threejs-shaders`, `threejs-textures` | [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills) (MIT, three.js r186) | `skills/<name>/` | 2026-12-09 |
 
 Upstream folder hashes at vendor time:
 
@@ -71,3 +73,7 @@ installed as a uv tool (`install.sh` does it) and a one-time interactive
 answers 401 unless the request carries browser `Sec-Fetch-*` headers. It indexes ~700 items:
 offers plus a slice of the regular range, not the full in-store assortment. Cache lives in
 `~/.cache/lidl-ch/`, outside this repo.
+
+Commits vendored 2026-12-09: `iart-ai/motion-skills` `eaa73411fc299ef205c89ada88f0d74f018378d1`,
+`CloudAI-X/threejs-skills` `0e181866f095b5f06d005133876e926515390d95`. Reviewed before install: no network calls
+outside `talking-head-b-roll` (not installed); scripts only run ffmpeg/Playwright/remotion locally.
