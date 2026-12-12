@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Blocks commits that look like they leak credentials. This repo is public.
+# Wired by install.sh: git config core.hooksPath .githooks
+# False positive: git commit --no-verify (look at the diff first).
+set -euo pipefail
+
+fail() {
+    printf 'pre-commit: refusing to commit - looks like a credential leak\n%s\n' "$*" >&2
+    exit 1
+}
+
+# 1. gitleaks ruleset, when installed.
+if command -v gitleaks >/dev/null 2>&1; then
+    gitleaks protect --staged --no-banner --redact -l warn >/dev/null 2>&1 \
+        || fail "gitleaks found a secret in the staged changes (details: gitleaks protect --staged --verbose)"
+fi
+
+# 2. Path blocklist, whatever the content.
+blocked='(^|/)(\.claude\.json|credentials([._-].*)?\.json|\.env(\..+)?|secrets\.fish|\.restic-password|id_(rsa|ed25519|ecdsa)|.*\.(pem|key|p12|pfx|asc))$'
+while IFS= read -r path; do
+    [ -z "$path" ] && continue
+    case "$path" in
+        *.example|*.sample|*example.env|secrets/.config/secrets/manifest.tsv) continue ;;
+    esac
+    if printf '%s\n' "$path" | grep -E -q "$blocked"; then
+        fail "blocked filename: $path"
+    fi
+done < <(git diff --cached --name-only --diff-filter=ACM)
+
+# 3. Token shapes in added lines (offline fallback when gitleaks is missing).
+patterns='sk-ant-[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{30,}|gho_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36}|AIza[0-9A-Za-z_-]{35}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----'
+if git diff --cached -U0 --no-color | grep -E '^\+[^+]' | grep -E -q "$patterns"; then
+    fail "token-shaped string in the staged diff (git diff --cached | grep -E '$patterns')"
+fi

@@ -38,6 +38,9 @@ else
     echo "    skipped — uv not installed"
 fi
 
+echo "==> Enabling secret-scan pre-commit hook"
+git -C "$DOTFILES" config core.hooksPath .githooks
+
 echo "==> Linking configs with stow"
 cd "$DOTFILES"
 stow fish kitty hypr waybar dunst starship vicinae claude systemd secrets yazi zunder battery-lock zen
