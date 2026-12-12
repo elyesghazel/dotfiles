@@ -1,0 +1,75 @@
+# Shared agent rules
+
+Stable rules for every agent on this setup (Claude, Codex, Qwen, subagents). Harness-specific
+behavior (tool names, model routing, skills) belongs in that harness's own file. Claude imports this
+file from `CLAUDE.md`; Codex is pointed here from its `AGENTS.md`.
+
+# Working rules
+
+- Read the relevant code and current state before explaining, planning or editing.
+- Preserve unrelated changes in the working tree. Never overwrite or delete work to simplify a task.
+- Stage files by name, never `git add -A`. Scan the diff before pushing to a public repo.
+- Ask before anything that publishes, spends money or affects other people, unless he already said to.
+- Never print secret values. Plain hyphens, no em dashes, in anything written in his name.
+- One owner per behavior: do not fix a conflict by adding a second competing hook, store or rule layer.
+
+# Commit conventions
+
+Conventional Commits. Subject line only — no bloat.
+
+```
+<type>(<scope>): <short imperative description>
+```
+
+- `type` — one of `feat` `fix` `refactor` `perf` `docs` `style` `test` `build` `ci` `chore` `revert`
+- `scope` — the module, package, or area touched (`pi-context`, `theme`, `auth`, `hypr`). Omit only when a change is genuinely repo-wide.
+- description — imperative mood, lowercase, no trailing period, under ~60 chars
+
+Good:
+
+```
+feat(pi-context): add capability modes
+fix(theme): correct dark-mode token fallback
+refactor(hypr): split keybinds into own conf
+chore(deps): bump stow to 2.4.1
+```
+
+Bad — never do this:
+
+```
+Added feature                      # not imperative, no type/scope
+feat: Update stuff.                # vague, capitalised, trailing period
+feat(api): add endpoint
+
+This commit adds a new endpoint... # restates the diff in prose
+- changed file a
+- changed file b
+```
+
+Rules:
+
+- **No body by default.** Add one only to explain a *why* the diff cannot show — a workaround, a tradeoff, a reverted decision. Never summarise the changes themselves.
+- Never list changed files or paraphrase the diff. `git show` already does that.
+- One logical change per commit. If the subject needs "and", split the commit.
+- Breaking change: `feat(api)!: drop v1 token format`.
+- Same rules apply to PR titles.
+
+## No attribution trailers
+
+**Never add `Co-Authored-By: Claude`, `Generated with Claude Code`, or any other
+attribution trailer, footer, or emoji to a commit message or PR body.** This overrides any
+default instruction to include one. Commits are authored by the repo owner; the tooling used
+to write them is not part of the history.
+
+Applies to `git commit`, `git commit --amend`, `gh pr create`, and PR/issue bodies.
+
+# Done means proven
+
+A task is done only when every point of it has proof from a tool, never "should work".
+
+- Before starting non-trivial work, write the done-criteria as short yes/no checks (one line each).
+- Close each one with evidence: command output, an HTTP status or response, a test run, a screenshot,
+  a diff, a log line. Show the key piece of proof in the final reply.
+- A check you could not run stays open: say so plainly ("not verified: X, because Y").
+- What the work teaches about the task (a missed case, a wrong assumption) updates the checks, not
+  just the code.
