@@ -17,6 +17,8 @@ update a vendored skill, re-fetch the path below and diff it in.
 | `last30days` | [mvanhorn/last30days-skill](https://github.com/mvanhorn/last30days-skill) | `skills/last30days/` (hardened, gitignored, see below) | 2026-12-01 |
 | `remotion-video`, `motion-art-direction`, `animation-principles`, `explainer-video`, `repo-launch-video`, `chart-animation`, `animated-infographic`, `javascript-animation` | [iart-ai/motion-skills](https://github.com/iart-ai/motion-skills) (MIT) | `skills/<name>/` (dropped `talking-head-b-roll`, `lower-thirds`) | 2026-12-09 |
 | `threejs-animation`, `threejs-asset-pipeline`, `threejs-fundamentals`, `threejs-geometry`, `threejs-interaction`, `threejs-lighting`, `threejs-loaders`, `threejs-materials`, `threejs-performance`, `threejs-postprocessing`, `threejs-react-three-fiber`, `threejs-shaders`, `threejs-textures` | [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills) (MIT, three.js r186) | `skills/<name>/` | 2026-12-09 |
+| `decruft`, `grill-me` | [isaaclins/.config](https://github.com/isaaclins/.config) (Unlicense) | `agents/skills/<name>/` | 2026-12-12 |
+| `improve` | [shadcn](https://github.com/shadcn) skill, MIT, via [isaaclins/.config](https://github.com/isaaclins/.config) | `agents/skills/improve/` | 2026-12-12 |
 
 Upstream folder hashes at vendor time:
 
