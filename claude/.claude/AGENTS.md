@@ -13,6 +13,14 @@ file from `CLAUDE.md`; Codex is pointed here from its `AGENTS.md`.
 - Never print secret values. Plain hyphens, no em dashes, in anything written in his name.
 - One owner per behavior: do not fix a conflict by adding a second competing hook, store or rule layer.
 
+# Heavy jobs
+
+Anything over ~1 GB of RAM or a long build/test goes through `heavy`, never raw, and one at a time.
+- Build or test of a git repo that needs nothing but the repo: `heavy --pc 8G <cmd>` (runs on the
+  home PC, wakes it if off, falls back to the VPS on its own). `heavy --check` = PC usable.
+- VPS-bound work (local TTS, files outside the repo, binaries that must run on the VPS, services):
+  plain `heavy 5G <cmd>`. Never call `memgate` or raise limits.
+
 # Commit conventions
 
 Conventional Commits. Subject line only — no bloat.
