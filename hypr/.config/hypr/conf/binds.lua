@@ -108,3 +108,7 @@ hl.bind(mod .. " + N",         hl.dsp.exec_cmd("dunstctl close"))
 hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("dunstctl history-pop"))
 hl.bind(mod .. " + CTRL + N",  hl.dsp.exec_cmd("dunstctl context"))
 hl.bind(mod .. " + ALT + N",   hl.dsp.exec_cmd("dunstctl set-paused toggle"))
+
+-- plunge: voice desktop agent (~/src/plunge), push-to-talk toggle
+hl.bind(mod .. " + X", hl.dsp.exec_cmd("~/src/plunge/.venv/bin/python ~/src/plunge/plunge_ctl.py toggle"))
+
