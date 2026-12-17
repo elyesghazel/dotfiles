@@ -2,11 +2,16 @@
 # Newest verification codes / login links across every mailctl account.
 # `code` lists them newest first, `code github` filters by sender or subject.
 # Enter copies the code, Ctrl+K opens the login link or the whole mail.
+# On the start screen (@zunder.home, ZUNDER_HOME=1) it prints only the newest code from the
+# last few minutes, or nothing.
+# Windows: copy this file to %APPDATA%\zunder\plugins\mailcode.py and mailctl to ~/.local/bin.
 # @zunder.name    Mail Codes
 # @zunder.prefix  code
 # @zunder.glyph
 # @zunder.setting since "How far back to look, e.g. 30m, 2h, 1d (default 2h)"
 # @zunder.setting limit "Max mails scanned per account (default 25)"
+# @zunder.setting fresh "Start screen: show codes from the last N minutes (default 5)"
+# @zunder.home
 import json
 import re
 import os
@@ -19,11 +24,16 @@ from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+WINDOWS = sys.platform == "win32"
+if WINDOWS:
+    sys.stdout.reconfigure(encoding="utf-8")  # zunder reads utf-8, the pipe defaults to cp1252
 
 SINCE = os.environ.get("ZUNDER_SINCE") or "2h"
 LIMIT = int(os.environ.get("ZUNDER_LIMIT") or 25)
-CACHE = Path(tempfile.gettempdir()) / f"zunder-mailcode-{os.getuid()}.json"
+CACHE = Path(tempfile.gettempdir()) / f"zunder-mailcode-{0 if WINDOWS else os.getuid()}.json"
 TTL = 30  # seconds; the plugin runs on every keystroke
+HOME = os.environ.get("ZUNDER_HOME") == "1"  # asked for the start screen's "just arrived" row
+FRESH = int(re.sub(r"\D", "", os.environ.get("ZUNDER_FRESH") or "") or 5) * 60
 
 
 # a mail only counts when it reads like a verification / login mail, not a newsletter or a reply
@@ -61,8 +71,12 @@ def emit(title, subtitle="", hint="", **kw):
 
 
 def load_mailctl():
-    path = shutil.which("mailctl") or str(Path.home() / "dotfiles/mail/.local/bin/mailctl")
-    if not Path(path).exists():
+    places = [shutil.which("mailctl"), Path.home() / "dotfiles/mail/.local/bin/mailctl",
+              Path.home() / ".local/bin/mailctl"]
+    path = next((str(p) for p in places if p and Path(p).exists()), None)
+    if not path:
+        if HOME:
+            sys.exit()  # the start screen stays quiet
         emit("mailctl not found", "stow mail from ~/dotfiles, or put mailctl on PATH", glyph="")
         sys.exit()
     mod = SourceFileLoader("mailctl", path).load_module()
@@ -122,6 +136,8 @@ def fetch():
     try:
         cfg = mc.load_config()
     except SystemExit as e:
+        if HOME:
+            sys.exit()
         emit("mailctl has no accounts", str(e), glyph="")
         sys.exit()
     names = [n.strip() for n in cfg["ACCOUNTS"].split(",") if n.strip()]
@@ -150,6 +166,20 @@ def ago(ts):
     return time.strftime("%H:%M", time.localtime(ts))
 
 
+def home():
+    """the newest code from the last FRESH seconds, nothing else: no links, errors or notes"""
+    for i in fetch():
+        if "error" in i or not i.get("code") or time.time() - i["ts"] > FRESH:
+            continue
+        emit(i["code"], f"{i['from'].split('<')[0].strip() or i['from']} · {i['account']}", ago(i["ts"]),
+             glyph="\uf0e0", action={"copy": i["code"]})
+        return
+
+
+if HOME:
+    home()
+    sys.exit()
+
 query = (sys.argv[1] if len(sys.argv) > 1 else "").strip().lower()
 if query in ("!", "refresh"):
     CACHE.unlink(missing_ok=True)
@@ -163,7 +193,10 @@ for i in items:
         continue
     if query and query not in f"{i['from']} {i['subject']} {i['account']}".lower():
         continue
-    read_cmd = f"mailctl read -a {i['account']} '{i['loc']}' | less"
+    if WINDOWS:
+        read_cmd = f'py -3 "{Path.home()}\\.local\\bin\\mailctl" read -a {i["account"]} "{i["loc"]}" | more'
+    else:
+        read_cmd = f"mailctl read -a {i['account']} '{i['loc']}' | less"
     actions = []
     if i["link"]:
         actions += [{"title": "Open login link", "glyph": "", "open": i["link"]},

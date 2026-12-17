@@ -40,6 +40,28 @@ def load_config():
     return cfg
 
 
+def brief_password(email_addr):
+    """Windows: reuse the app token brief keeps in the Credential Manager (`brief:<email>`)."""
+    if sys.platform != "win32":
+        return ""
+    import ctypes
+    from ctypes import wintypes
+
+    class CREDENTIAL(ctypes.Structure):
+        _fields_ = [("Flags", wintypes.DWORD), ("Type", wintypes.DWORD), ("TargetName", wintypes.LPWSTR),
+                    ("Comment", wintypes.LPWSTR), ("LastWritten", wintypes.FILETIME),
+                    ("CredentialBlobSize", wintypes.DWORD), ("CredentialBlob", ctypes.POINTER(ctypes.c_char))]
+
+    api = ctypes.WinDLL("advapi32")
+    cred = ctypes.POINTER(CREDENTIAL)()
+    if not api.CredReadW(f"brief:{email_addr}", 1, 0, ctypes.byref(cred)):
+        return ""
+    try:
+        return ctypes.string_at(cred.contents.CredentialBlob, cred.contents.CredentialBlobSize).decode()
+    finally:
+        api.CredFree(cred)
+
+
 def account(cfg, name):
     name = (name or cfg.get("DEFAULT_ACCOUNT", "elyes")).lower()
     names = [a.strip().lower() for a in cfg["ACCOUNTS"].split(",")]
@@ -55,7 +77,8 @@ def account(cfg, name):
     return {
         "name": name,
         "user": cfg[f"{p}_USER"],
-        "password": cfg[f"{p}_PASSWORD"],
+        "password": cfg.get(f"{p}_PASSWORD") or brief_password(cfg[f"{p}_USER"])
+        or sys.exit(f"no password for {name}: set {p}_PASSWORD in {CONFIG}"),
         "from_name": cfg.get(f"{p}_FROM_NAME", ""),
         "host": cfg.get("MAIL_HOST", "mail.elyesghazel.ch"),
         "imap_port": int(cfg.get("IMAP_PORT", 993)),
