@@ -114,7 +114,8 @@ design or architecture, a nasty bug, security, money logic, concurrency, data mi
 `t3_thread_configure` (`claude-opus-5-5`, same instance) and tell me in one line. Don't ask first.
 
 - Small stuff (config, small fixes, search, mail, questions) stays on Sonnet.
-- The switch likely applies from my next message, so hard work in the current turn goes to an Opus subagent.
+- The switch likely applies from my next message, so in the current turn plan here and
+  build with subagents as below.
 - Mid-way through a long thread, switch only if really needed (the whole history gets re-cached). Prefer an
   Opus subagent there. Same if a Sonnet attempt turns out weak.
 - Only switch your own top-level thread, never as a subagent or child.
@@ -124,8 +125,15 @@ without asking whenever a sub-task pays off, and always pass `model` (an omitted
 
 - **Haiku** (`model: "haiku"`): mechanical work: bulk search, renames, log or file sweeps,
   reformatting, summarising long output.
-- **Sonnet** (`model: "sonnet"`): normal, well-specified coding, config, writing, research.
-- **Opus** (`model: "opus"`): the hard core of a task. Give it a tight brief, then check what it returns.
+- **Sonnet** (`model: "sonnet"`): the default worker, also for real features, UI, mockups, tests, config,
+  writing and research.
+- **Opus** (`model: "opus"`): only security, permissions, money logic, concurrency, data migrations, or after
+  Sonnet failed once. Needs a line `OPUS: <reason>` in the prompt; the PreToolUse hook
+  `~/ai/bin/opus-worker-hook` denies it otherwise, and denies general agents without a `model`.
+- **Plan on Opus, build on Sonnet, check on Opus.** The Opus thread writes the brief (files to read, decisions,
+  must-holds, interface, yes/no checks), a Sonnet worker builds, then the thread reads the diff against every
+  must-hold and lets the worker fix it. Never skip the check: in the 2026-12-17 blind test Sonnet passed all
+  tests but left 1-2 medium bugs per task that only a review found.
 - **Qwen** (`qwen` command, VPS only, skill `qwen`): use it without asking, ahead of Haiku/Sonnet, for
   well-specified coding with tests and read-only chores on long input, when nobody is waiting on the result.
   Run it in the background and review everything it returns. Never for SlidePlate, mail, money, infra,
