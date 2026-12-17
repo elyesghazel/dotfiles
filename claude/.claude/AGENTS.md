@@ -21,6 +21,18 @@ Anything over ~1 GB of RAM or a long build/test goes through `heavy`, never raw,
 - VPS-bound work (local TTS, files outside the repo, binaries that must run on the VPS, services):
   plain `heavy 5G <cmd>`. Never call `memgate` or raise limits.
 
+## Never freeze the VPS
+
+16 GB shared with every service; it froze on 2026-12-17. Hard caps: all T3 agent threads 6G, all
+`heavy` jobs 5G, everything run as elyes 9G. Over a cap the kernel kills your process (exit 137).
+- Never raise or bypass a cap (`HEAVY_NOGATE`, own `systemd-run`, editing slices) without his OK.
+  After exit 137 make the job smaller or move it to the PC, do not just retry.
+- PC first: builds, tests and renders that can run there use `heavy --pc`.
+- `/tmp` (scratchpads too) is RAM, capped at 4G: nothing over ~200 MB there (renders, footage,
+  venvs, models, checkouts). Use `/srv/work/<job>` on disk and delete it when done.
+- Before fanning out check `free -h`: under 4G available, start no new subagents or browsers. At most
+  3 subagents at once that run browsers, renders or builds. Close browsers and servers you started.
+
 # Commit conventions
 
 Conventional Commits. Subject line only — no bloat.
