@@ -19,12 +19,12 @@ Anything over ~1 GB of RAM or a long build/test goes through `heavy`, never raw,
 - Build or test of a git repo that needs nothing but the repo: `heavy --pc 8G <cmd>` (runs on the
   home PC, wakes it if off, falls back to the VPS on its own). `heavy --check` = PC usable.
 - VPS-bound work (local TTS, files outside the repo, binaries that must run on the VPS, services):
-  plain `heavy 5G <cmd>`. Never call `memgate` or raise limits.
+  plain `heavy 4G <cmd>`. Never call `memgate` or raise limits.
 
 ## Never freeze the VPS
 
-16 GB shared with every service; it froze on 2026-12-17. Hard caps: all T3 agent threads 6G, all
-`heavy` jobs 5G, everything run as elyes 9G. Over a cap the kernel kills your process (exit 137).
+16 GB shared with every service; it froze on 2026-12-17. Hard caps: all T3 agent threads 5G, all
+`heavy` jobs 4G, both plus T3 and user services 6.5G, cron 2G. Over a cap the kernel kills your process (exit 137).
 - Never raise or bypass a cap (`HEAVY_NOGATE`, own `systemd-run`, editing slices) without his OK.
   After exit 137 make the job smaller or move it to the PC, do not just retry.
 - PC first: builds, tests and renders that can run there use `heavy --pc`.
